@@ -114,7 +114,7 @@ private fun ModernFarmDashboard(
         Text("أقسام المزرعة", style = MaterialTheme.typography.titleLarge,
             color = androidx.compose.ui.graphics.Color(0xFF245B42))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DashboardTile("🤖", "الذكاء الاصطناعي", "المساعد المحلي", paleGreen, 12, onNavigate, Modifier.weight(1f))
+            DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "التقارير والإرشادات", paleGreen, 14, onNavigate, Modifier.weight(1f))
             DashboardTile("☁️", "المساعد السحابي", "محادثة الذكاء الاصطناعي", paleBlue, 16, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
