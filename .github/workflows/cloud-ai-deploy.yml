@@ -1,0 +1,72 @@
+name: Deploy SmartFarmAI Cloud AI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'backend/cloudflare-worker/**'
+      - 'ci/verify_cloud_ai.py'
+      - '.github/workflows/cloud-ai-deploy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/cloudflare-worker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Test and verify free Workers AI backend
+        run: |
+          set -euo pipefail
+          npm test
+          python3 ../../ci/verify_cloud_ai.py
+          cp wrangler.toml.example wrangler.toml
+
+      - name: Validate Cloudflare deployment secrets only
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "Missing CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+
+      - name: Deploy free Cloudflare Workers AI service
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Verify live health and chat response
+        env:
+          WORKER_URL: https://smartfarmai-cloud-ai.cherifmerah22.workers.dev
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "$WORKER_URL/health" | tee health.json
+          response="$(curl --fail-with-body --silent --show-error \
+            -H 'Content-Type: application/json' \
+            -d '{"message":"أجب بكلمة واحدة: مرحبا"}' \
+            "$WORKER_URL/v1/chat")"
+          echo "$response" | tee chat.json
+          python3 - <<'PY'
+          import json
+          with open("chat.json", encoding="utf-8") as f:
+              data = json.load(f)
+          reply = data.get("reply", "").strip()
+          if not reply:
+              raise SystemExit("Live Cloudflare Workers AI returned no reply.")
+          print("Live chat test passed; non-empty reply received.")
+          PY
