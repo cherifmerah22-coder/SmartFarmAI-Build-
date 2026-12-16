@@ -10,25 +10,31 @@ for imp in (
     if imp not in s:
         s=s.replace("package com.smartfarm.ai", "package com.smartfarm.ai\n"+imp, 1)
 old='listOf("الرئيسية", "الأشجار", "المشكلات", "السقي", "الدواجن", "الخزان", "الكهرباء", "الكلاب", "المالية", "المخزون", "ملاحظات", "المهام", "الذكاء", "الطقس", "التقرير", "الكاميرات")'
-new='listOf("الرئيسية", "الأشجار", "المشكلات", "السقي", "الدواجن", "الخزان", "الكهرباء", "الكلاب", "المالية", "المخزون", "ملاحظات", "المهام", "الذكاء", "الطقس", "التقرير", "الكاميرات", "المساعد السحابي", "سجل المزرعة")'
-if old in s:s=s.replace(old,new,1)
-elif new not in s:raise SystemExit("Navigation labels not found")
-old='listOf("⌂","♧","⚠","◉","◍","▤","ϟ","⌁","◈","▦","✎","✓","✧","☼","▥","▣")[index]'
-new='listOf("🏡","🌳","🚨","💧","🐔","🚰","⚡","🐕","💰","📦","📝","✅","🤖","🌦️","📊","📷","☁️","📒")[index]'
-if old in s:s=s.replace(old,new,1)
-elif new not in s:raise SystemExit("Navigation icons not found")
-# Route report, camera, cloud AI and journal destinations using the recovered source's fallback.
+new='listOf("الرئيسية", "الأشجار", "المشكلات", "السقي", "الدواجن", "الخزان", "الكهرباء", "الكلاب", "المالية", "المخزون", "ملاحظات", "المهام", "التحليل والتنبيهات", "الطقس", "التقرير", "الكاميرات", "المساعد السحابي", "سجل المزرعة")'
+base='listOf("الرئيسية", "الأشجار", "المشكلات", "السقي", "الدواجن", "الخزان", "الكهرباء", "الكلاب", "المالية", "المخزون", "ملاحظات", "المهام")'
+if old in s: s=s.replace(old,new,1)
+elif base in s: s=s.replace(base,new,1)
+elif new not in s: raise SystemExit("Navigation labels not found in recovered source")
+old_icons='listOf("⌂","♧","⚠","◉","◍","▤","ϟ","⌁","◈","▦","✎","✓","✧","☼","▥","▣")[index]'
+base_icons='listOf("⌂","🌳","⚠","💧","🥚","🚰","⚡","🐕","💰","📦","📷","✓")[index]'
+new_icons='listOf("🏡","🌳","🚨","💧","🐔","🚰","⚡","🐕","💰","📦","📝","✅","🔎","🌦️","📊","📷","☁️","📒")[index]'
+if old_icons in s: s=s.replace(old_icons,new_icons,1)
+elif base_icons in s: s=s.replace(base_icons,new_icons,1)
+elif new_icons not in s: raise SystemExit("Navigation icons not found in recovered source")
 import re
 if "16 -> CloudAiScreen" not in s:
-    s,n14=re.subn(r'(?m)^(\s*)14\s*->\s*[^\n]+',
-        lambda m: m.group(1)+"14 -> FarmDailyReportScreen(Modifier.padding(padding))",s,count=1)
-    pattern=r'(?m)^(\s*)else\s*->\s*CameraSettingsScreen\([^\n]*\)'
+    pattern=r'(?m)^(\s*)else\s*->\s*TaskScreen\(tasks, dao, Modifier\.padding\(padding\)\)'
     def add_routes(m):
-        indent=m.group(1)
-        return indent+"15 -> CameraSettingsScreen(Modifier.padding(padding))\n"+indent+"16 -> CloudAiScreen(Modifier.padding(padding))\n"+indent+"17 -> FarmOperationsScreen(Modifier.padding(padding))\n"+indent+"else -> FarmOperationsScreen(Modifier.padding(padding))"
-    s,nfallback=re.subn(pattern,add_routes,s,count=1)
-    if nfallback!=1:
-        raise SystemExit("Could not find camera fallback destination to add cloud AI and journal routes")
+        i=m.group(1)
+        return (i+"12 -> FarmOperationsScreen(Modifier.padding(padding))\n"+
+                i+"13 -> FarmWeatherScreen(Modifier.padding(padding))\n"+
+                i+"14 -> FarmDailyReportScreen(Modifier.padding(padding))\n"+
+                i+"15 -> CameraModuleScreen(Modifier.padding(padding))\n"+
+                i+"16 -> CloudAiScreen(Modifier.padding(padding))\n"+
+                i+"17 -> FarmOperationsScreen(Modifier.padding(padding))\n"+
+                i+"else -> TaskScreen(tasks, dao, Modifier.padding(padding))")
+    s,n=re.subn(pattern,add_routes,s,count=1)
+    if n!=1: raise SystemExit("Could not find TaskScreen fallback in recovered source")
 main.write_text(s,encoding="utf-8")
 
 cloud=r'''package com.smartfarm.ai
@@ -207,3 +213,73 @@ if "private fun FarmDailyReportScreen(" not in main.read_text(encoding="utf-8"):
  main.write_text(main.read_text(encoding="utf-8")+"\n"+report,encoding="utf-8")
 
 print("Cloud AI client and farm journal screens added.")
+
+# Add a weather screen using the fixed farm coordinates and conservative advisory rules.
+weather_ui = r"""
+@Composable
+private fun FarmWeatherScreen(modifier: Modifier = Modifier) {
+    var weather by remember { mutableStateOf<FarmWeather?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        try {
+            weather = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                WeatherService.load(androidx.compose.ui.platform.LocalContext.current)
+            }
+        } catch (e: Exception) { error = e.message ?: "تعذر جلب الطقس" }
+        loading = false
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("طقس المزرعة", style = MaterialTheme.typography.headlineSmall)
+        Text("الموقع الثابت: 35.798002, 5.912294")
+        if (loading) CircularProgressIndicator()
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        weather?.let { w ->
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(w.place, style = MaterialTheme.typography.titleLarge)
+                Text("الحرارة: ${w.temp}°C")
+                Text("الرطوبة: ${w.humidity}%")
+                Text("الرياح: ${w.wind} كم/س")
+                Text("الأمطار الحالية: ${w.rain} مم")
+                Text("العظمى / الصغرى: ${w.high}° / ${w.low}°")
+                Text(if (w.cached) "بيانات محفوظة من آخر تحديث" else "بيانات مباشرة")
+            }}
+            Text("التوصيات والتنبيهات", style = MaterialTheme.typography.titleLarge)
+            FarmWeatherAdvisor.evaluate(w).forEach { advice ->
+                Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                    Text("${advice.level} — ${advice.subject}", style = MaterialTheme.typography.titleMedium)
+                    Text(advice.title)
+                    Text(advice.details)
+                }}
+            }
+            Text("توصيات إرشادية فقط؛ لا تتحكم بالمضخة أو الصمامات.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+"""
+if "private fun FarmWeatherScreen(" not in main.read_text(encoding="utf-8"):
+    main.write_text(main.read_text(encoding="utf-8") + "\n" + weather_ui, encoding="utf-8")
+
+camera_ui = r"""
+@Composable
+private fun CameraModuleScreen(modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("كاميرات المزرعة", style = MaterialTheme.typography.headlineSmall)
+        Text("يمكن إضافة الكاميرا يدوياً واختبار الوصول إلى منفذها. اختبار الشبكة لا يثبت نجاح بث الفيديو.")
+        Button(onClick = {
+            context.startActivity(android.content.Intent(context, CameraConfigActivity::class.java))
+        }, modifier = Modifier.fillMaxWidth()) { Text("إضافة أو إعداد كاميرا") }
+    }
+}
+"""
+if "private fun CameraModuleScreen(" not in main.read_text(encoding="utf-8"):
+    main.write_text(main.read_text(encoding="utf-8") + "\n" + camera_ui, encoding="utf-8")
+
+manifest=app/"src/main/AndroidManifest.xml"
+m=manifest.read_text(encoding="utf-8")
+for permission in ("android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"):
+    if permission not in m:
+        m=m.replace("<application", '<uses-permission android:name="'+permission+'" />\n    <application',1)
+manifest.write_text(m,encoding="utf-8")
