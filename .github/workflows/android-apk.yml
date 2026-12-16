@@ -1,0 +1,336 @@
+name: Build Smart Farm AI APK # 0.6.2 reconstruction (account refresh verification)
+
+on:
+  # Manual only: conserve the remaining GitHub Actions allowance.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smartfarm-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Reconstruct, test and build SmartFarmAI 0.6.2
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Capture build preflight diagnostics
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p build-diagnostics
+          {
+            echo "RUN_ID=${GITHUB_RUN_ID:-unknown}"
+            echo "RUN_NUMBER=${GITHUB_RUN_NUMBER:-unknown}"
+            echo "COMMIT=${GITHUB_SHA:-unknown}"
+            echo "WORKSPACE=$PWD"
+            echo "RUNNER_OS=${RUNNER_OS:-unknown}"
+            echo "ZIP_PRESENT=$(test -s SmartFarmAI-source-v0.5.6.zip && echo yes || echo no)"
+            if [ -f SmartFarmAI-source-v0.5.6.zip ]; then
+              ls -lh SmartFarmAI-source-v0.5.6.zip
+              unzip -t SmartFarmAI-source-v0.5.6.zip | tail -n 5 || true
+              unzip -Z1 SmartFarmAI-source-v0.5.6.zip | head -n 30 || true
+            fi
+            echo "PYTHON=$(python3 --version 2>&1 || true)"
+            echo "GIT=$(git rev-parse --short HEAD 2>&1 || true)"
+          } 2>&1 | tee build-diagnostics/preflight.txt
+
+      - name: Preserve preflight diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartfarmai-build-preflight-${{ github.run_number }}
+          path: build-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Validate and extract available source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s SmartFarmAI-source-v0.5.6.zip
+          unzip -t SmartFarmAI-source-v0.5.6.zip
+          unzip -oq SmartFarmAI-source-v0.5.6.zip -d .
+          test -d SmartFarmAI/app
+          test -f SmartFarmAI/settings.gradle || test -f SmartFarmAI/settings.gradle.kts
+          test -f SmartFarmAI/app/build.gradle.kts
+
+      - name: Inspect recovered Android source before patching
+        run: python3 ci/inspect_android_source.py
+
+      - name: Reapply committed project upgrades
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ci/finalize_farm.py
+          python3 ci/apply_remaining_features.py
+          python3 ci/apply_modern_dashboard.py
+          python3 ci/apply_account_auth.py
+          python3 ci/apply_camera_stream_verification.py
+          python3 ci/patch_ai_screen.py
+          # Remove all obsolete on-device model/native-chat assets from the reconstructed app.
+          rm -f SmartFarmAI/app/src/main/java/com/smartfarm/ai/LocalFarmAi.kt
+          rm -rf SmartFarmAI/app/src/main/cpp SmartFarmAI/llama.cpp
+          find SmartFarmAI/app/src/main/assets -type f -name '*.gguf' -delete 2>/dev/null || true
+          if grep -R -n "LocalFarmAi" SmartFarmAI/app/src/main/java; then
+            echo "Legacy local AI references remain in Android source." >&2
+            exit 1
+          fi
+          python3 ci/verify_remaining_features.py
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path("SmartFarmAI/app/build.gradle.kts")
+          source = gradle.read_text()
+          source, code_count = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 15', source, count=1)
+          source, name_count = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "0.6.2"', source, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit(f"Version declarations not found uniquely: code={code_count}, name={name_count}")
+          compile_options = '''    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          '''
+          if re.search(r'compileOptions\s*\{', source):
+              source, n = re.subn(r'compileOptions\s*\{[^}]*\}', compile_options.strip(), source, count=1, flags=re.S)
+              if n != 1:
+                  raise SystemExit("Could not normalize Android compileOptions")
+          else:
+              source = source.replace("android {", "android {\n" + compile_options, 1)
+          if "tasks.withType<org.gradle.api.tasks.compile.JavaCompile>()" not in source:
+              source += """
+
+          tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+              sourceCompatibility = "17"
+              targetCompatibility = "17"
+          }
+          """
+          gradle.write_text(source)
+
+          db = Path("SmartFarmAI/app/src/main/java/com/smartfarm/ai/data/FarmDatabase.kt")
+          if not db.exists():
+              raise SystemExit("FarmDatabase.kt not found")
+          db_source = db.read_text()
+          db_source, schema_count = re.subn(r'version\s*=\s*4', 'version = 8', db_source, count=1)
+          if schema_count != 1:
+              raise SystemExit("Expected Room schema version 4 in recovered source")
+          migration_defs = """
+                  // Version 5-8 keep the existing schema unchanged; these steps preserve all existing farm records.
+                  private val MIGRATION_4_5 = object : Migration(4, 5) {
+                      override fun migrate(db: SupportSQLiteDatabase) {}
+                  }
+                  private val MIGRATION_5_6 = object : Migration(5, 6) {
+                      override fun migrate(db: SupportSQLiteDatabase) {}
+                  }
+                  private val MIGRATION_6_7 = object : Migration(6, 7) {
+                      override fun migrate(db: SupportSQLiteDatabase) {}
+                  }
+                  private val MIGRATION_7_8 = object : Migration(7, 8) {
+                      override fun migrate(db: SupportSQLiteDatabase) {}
+                  }
+          """
+          marker = "        @Volatile private var INSTANCE: FarmDatabase? = null"
+          if marker not in db_source:
+              raise SystemExit("Could not locate Room database initialization marker")
+          db_source = db_source.replace(marker, migration_defs + "\n" + marker, 1)
+          old_migrations = ".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)"
+          new_migrations = ".addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)"
+          if old_migrations not in db_source:
+              raise SystemExit("Could not locate existing Room migration chain")
+          db_source = db_source.replace(old_migrations, new_migrations, 1)
+          db.write_text(db_source)
+          if not re.search(r'version\s*=\s*8', db.read_text()) or "MIGRATION_7_8" not in db.read_text():
+              raise SystemExit("Room schema 8 migration chain verification failed")
+          print("App version fixed to 0.6.2 (code 15); Room schema upgraded 4→8 with data-preserving no-op migrations.")
+          PY
+          python3 ci/apply_room_sync.py
+          test -f SmartFarmAI/app/src/main/java/com/smartfarm/ai/DailyReportWorker.kt
+
+      - name: Verify camera enrollment safety gates
+        run: python3 ci/verify_camera_safety.py
+
+      - name: Verify account and offline-sync schema safeguards
+        run: python3 ci/verify_account_sync.py
+
+      - name: Archive reconstructed Android source for integration review
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartfarmai-android-source-review-${{ github.run_number }}
+          path: |
+            android-source-inventory.txt
+            SmartFarmAI/app/src/main/java/**/*.kt
+            SmartFarmAI/app/src/main/AndroidManifest.xml
+            SmartFarmAI/app/build.gradle.kts
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Test secure cloud AI backend
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run backend security tests
+        run: npm test --prefix backend/cloudflare-worker
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configure preinstalled Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+
+      - name: Install Android SDK components (retry transient download errors)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          for attempt in 1 2 3; do
+            echo "Android SDK install attempt $attempt/3"
+            set +e
+            yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
+            sdk_status=${PIPESTATUS[1]}
+            set -e
+            if [ "$sdk_status" -eq 0 ]; then
+              exit 0
+            fi
+            echo "sdkmanager failed with exit code $sdk_status" >&2
+            if [ "$attempt" -lt 3 ]; then
+              rm -rf "$HOME/.android/cache"
+              sleep 12
+            fi
+          done
+          echo "Android SDK installation failed after three attempts." >&2
+          exit 1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Configure optional Supabase public authentication keys
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        shell: bash
+        run: |
+          {
+            echo "SUPABASE_URL=$SUPABASE_URL"
+            echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Check Gradle configuration
+        run: gradle --no-daemon --stacktrace -p SmartFarmAI help
+
+      - name: Run unit tests (required)
+        run: gradle --no-daemon --stacktrace -p SmartFarmAI :app:testDebugUnitTest
+
+      - name: Free unnecessary runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "Disk space before cleanup:"
+          df -h /
+          # These runner images include large optional SDKs/emulators not used by this APK.
+          rm -rf "$SDK_ROOT/emulator" "$SDK_ROOT/system-images" "$SDK_ROOT/sources"
+          find "$SDK_ROOT/platforms" -mindepth 1 -maxdepth 1 ! -name android-35 -exec rm -rf {} + 2>/dev/null || true
+          find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 ! -name 35.0.0 -exec rm -rf {} + 2>/dev/null || true
+          sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/share/powershell || true
+          rm -rf "$HOME/.android/cache" SmartFarmAI/.gradle SmartFarmAI/build
+          rm -f SmartFarmAI-source-v0.5.6.zip
+          echo "Disk space after cleanup:"
+          df -h /
+          test "$(df --output=avail / | tail -n 1)" -gt 4000000
+
+      - name: Build debug APK (capture full diagnostics)
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          gradle --no-daemon --stacktrace --info --max-workers=1 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -p SmartFarmAI :app:assembleDebug 2>&1 | tee SmartFarmAI-build.log
+          result=${PIPESTATUS[0]}
+          echo "GRADLE_BUILD_EXIT_CODE=$result" | tee -a SmartFarmAI-build.log
+          exit "$result"
+
+      - name: Verify APK package and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="SmartFarmAI/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee apk-badging.txt
+          grep -F "package: name='com.smartfarm.ai'" apk-badging.txt
+          grep -F "versionName='0.6.2'" apk-badging.txt
+          grep -F "versionCode='15'" apk-badging.txt
+          unzip -l "$APK" | tee apk-contents.txt
+          if grep -E "lib/(arm64-v8a|x86_64)/libsmartfarm_llama\.so$|assets/Qwen2\.5-3B-Instruct-Q4_K_M\.gguf" apk-contents.txt; then
+            echo "Obsolete local AI engine/model must not be packaged." >&2
+            exit 1
+          fi
+          sha256sum "$APK" | tee SmartFarmAI.apk.sha256
+          stat --printf='APK size: %s bytes\n' "$APK"
+
+      - name: Split APK for GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="SmartFarmAI/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "Disk space before splitting:"
+          df -h
+          rm -rf SmartFarmAI/llama.cpp SmartFarmAI/app/build/intermediates SmartFarmAI/app/build/tmp SmartFarmAI/build SmartFarmAI/.gradle
+          rm -rf "$HOME/.gradle/caches"
+          mkdir -p release-assets
+          echo "Disk space after cleanup:"
+          df -h
+          split -b 500M -d -a 2 "$APK" release-assets/SmartFarmAI-0.6.2-APK.part-
+          sha256sum "$APK" | awk '{print $1 "  SmartFarmAI-0.6.2.apk"}' > release-assets/SmartFarmAI-0.6.2.apk.sha256
+          ls -lh release-assets/
+
+      - name: Publish installable APK parts as GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smartfarmai-v0.6.2-build-${{ github.run_number }}
+          name: SmartFarmAI 0.6.2 - Build ${{ github.run_number }}
+          body: |
+            Android debug APK 0.6.2 (versionCode 15). The abandoned on-device chat model is excluded; the cloud assistant remains separate from farm monitoring and reports.
+
+            Download every file named SmartFarmAI-0.6.2-APK.part-XX into the same folder, then join them in Termux:
+
+            cat SmartFarmAI-0.6.2-APK.part-* > SmartFarmAI-0.6.2.apk
+            sha256sum SmartFarmAI-0.6.2.apk
+
+            Verify the reconstructed APK using: sha256sum -c SmartFarmAI-0.6.2.apk.sha256
+
+            This is a debug-signed build, not a production release. Camera stream compatibility still requires testing with the actual cameras.
+          files: |
+            release-assets/*
+          fail_on_unmatched_files: true
+          make_latest: true
+
+      - name: Summarize test report presence
+        if: always()
+        shell: bash
+        run: |
+          if [ -d SmartFarmAI/app/build/reports/tests/testDebugUnitTest ]; then
+            echo "Unit test report generated."
+          fi
