@@ -1,0 +1,143 @@
+from pathlib import Path
+import re
+
+root = Path(__file__).resolve().parents[1]
+m1 = root / "backend/supabase/migrations/0001_account_sync.sql"
+m2 = root / "backend/supabase/migrations/0002_devices_and_private_media.sql"
+design = root / "docs/account-cloud-sync-design.md"
+
+for path in (m1, m2, design):
+    if not path.is_file() or path.stat().st_size < 100:
+        raise SystemExit(f"Missing or unexpectedly small account-sync file: {path}")
+
+base = m1.read_text()
+devices = m2.read_text()
+for table in ("farms", "farm_members", "farm_sync_records"):
+    if not re.search(rf"create table if not exists public\.{table}\b", base, re.I):
+        raise SystemExit(f"Missing table: {table}")
+    if not re.search(rf"alter table public\.{table} enable row level security", base, re.I):
+        raise SystemExit(f"RLS is not enabled for {table}")
+
+for required in (
+    "create_farm_workspace",
+    "auth.uid()",
+    "unique (farm_id, mutation_id)",
+    "array['owner','editor']",
+    "array['owner']",
+):
+    if required.lower() not in base.lower():
+        raise SystemExit(f"Missing account security requirement: {required}")
+
+if "service_role" in base.lower() or "service_role" in devices.lower():
+    raise SystemExit("Service-role credential must never be stored in migrations or shipped to clients")
+
+for required in (
+    "farm_devices",
+    "revoked_at",
+    "smartfarmai-farm-private",
+    "farm members can read private farm media",
+    "farm editors can upload private farm media",
+    "farm owners can delete private farm media",
+):
+    if required.lower() not in devices.lower():
+        raise SystemExit(f"Missing device/media security requirement: {required}")
+
+print("SmartFarmAI account-sync migration checks passed.")
+
+mutation_sql = root / "backend/supabase/migrations/0003_atomic_sync_mutations.sql"
+if not mutation_sql.is_file():
+    raise SystemExit("Missing atomic sync mutation migration")
+mutation_source = mutation_sql.read_text()
+for required in (
+    "apply_farm_mutation",
+    "expected_revision",
+    "SYNC_CONFLICT",
+    "already_applied",
+    "auth.uid()",
+    "security definer",
+    "revoke all on function",
+):
+    if required.lower() not in mutation_source.lower():
+        raise SystemExit(f"Missing atomic sync safeguard: {required}")
+if 'drop policy if exists "owners and editors can insert farm records"' not in mutation_source.lower():
+    raise SystemExit("Direct writes must be disabled after the checked RPC is installed")
+print("Atomic revision-checked sync RPC checks passed.")
+
+# Optional Android email auth must be present without forcing login or shipping a secret key.
+android_auth = root / "SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt"
+android_patch = root / "ci/apply_account_auth.py"
+workflow = root / ".github/workflows/android-apk.yml"
+for path in (android_auth, android_patch, workflow):
+    if not path.is_file():
+        raise SystemExit(f"Missing Android account integration file: {path}")
+auth_source = android_auth.read_text()
+patch_source = android_patch.read_text()
+workflow_source = workflow.read_text()
+for required in (
+    "AndroidKeyStore",
+    "AES/GCM/NoPadding",
+    "/auth/v1/token?grant_type=password",
+    "/auth/v1/signup",
+    "/auth/v1/recover",
+    "fun logout",
+    "fun refresh(session:SmartFarmSession)",
+    "grant_type=refresh_token",
+    "refreshFailed",
+    "fun AccountScreen",
+):
+    if required.lower() not in auth_source.lower():
+        raise SystemExit(f"Missing Android account capability: {required}")
+for required in ("buildConfig = true", "android.permission.INTERNET", "18 -> AccountScreen"):
+    if required not in patch_source:
+        raise SystemExit(f"Missing Android auth build integration: {required}")
+if "python3 ci/apply_account_auth.py" not in workflow_source:
+    raise SystemExit("Android workflow does not apply the account integration")
+if "service_role" in auth_source.lower() or "service_role" in patch_source.lower():
+    raise SystemExit("A service-role credential must never be shipped in the Android app")
+print("Android optional email auth and encrypted-session integration checks passed.")
+
+# Storage object paths are validated in a guarded function, not by relying on WHERE order.
+storage_sql = m2.read_text()
+if "safe_farm_uuid_from_path" not in storage_sql:
+    raise SystemExit("Private media policies must use safe UUID path parsing")
+if "((storage.foldername(name))[1])::uuid" in storage_sql:
+    raise SystemExit("Unsafe direct UUID cast remains in private media policies")
+if "with check (\n  bucket_id = 'smartfarmai-farm-private'\n  and public.safe_farm_uuid_from_path(name) is not null" not in storage_sql:
+    raise SystemExit("Private media UPDATE policy must validate bucket and farm folder on write")
+print("Private media storage path cast-safety checks passed.")
+
+
+# Room's local outbox must capture writes, updates and deletes for every farm table.
+room_patch = root / "ci/apply_room_sync.py"
+if not room_patch.is_file():
+    raise SystemExit("Missing Room offline outbox patch")
+patch_source = room_patch.read_text()
+for required in ("MIGRATION_8_9", "farm_sync_outbox", "mutationId", "CREATE UNIQUE INDEX", "farm_sync_outbox(entityType,recordId,operation,mutationId,createdAt)", "randomblob(4)", "trees", "sqlite_master", "tableExists", "if (tableExists)", "_insert AFTER INSERT", "_update AFTER UPDATE", "_delete AFTER DELETE", "pendingSyncChanges", "acknowledgeSyncChanges"):
+    if required not in patch_source:
+        raise SystemExit(f"Missing offline change journal safeguard: {required}")
+if "DROP TABLE" in patch_source.upper() or "clearAllTables" in patch_source:
+    raise SystemExit("Offline sync patch must never clear farm records")
+print("Room offline change journal patch safeguards passed.")
+
+
+# Authenticated paginated pull must include tombstones and stable cursor ordering.
+pull_sql = root / "backend/supabase/migrations/0004_pull_farm_changes.sql"
+if not pull_sql.is_file():
+    raise SystemExit("Missing authenticated farm change pull migration")
+pull_source = pull_sql.read_text().lower()
+for required in (
+    "get_farm_changes",
+    "auth.uid()",
+    "is_farm_member(target_farm)",
+    "security definer",
+    "revoke all on function",
+    "grant execute on function",
+    "order by r.updated_at asc, r.record_id asc",
+    "r.deleted_at",
+    "greatest(1, least(coalesce(requested_limit, 200), 500))",
+):
+    if required not in pull_source:
+        raise SystemExit(f"Missing pull API safeguard: {required}")
+if "service_role" in pull_source:
+    raise SystemExit("Pull API must not require a service-role key")
+print("Authenticated paginated farm change pull RPC checks passed.")
