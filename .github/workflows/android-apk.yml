@@ -1,8 +1,10 @@
 name: Build Smart Farm AI APK # 0.6.2 reconstruction (account refresh verification)
 
 on:
-  # Manual only: conserve the remaining GitHub Actions allowance.
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: write
