@@ -1,0 +1,35 @@
+name: Cloud AI backend tests
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'backend/cloudflare-worker/**'
+      - 'ci/verify_cloud_ai.py'
+      - '.github/workflows/cloud-ai-tests.yml'
+  pull_request:
+    paths:
+      - 'backend/cloudflare-worker/**'
+      - '.github/workflows/cloud-ai-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run worker security and API tests
+        run: npm test --prefix backend/cloudflare-worker
+      - name: Run static cloud AI security checks
+        run: python3 ci/verify_cloud_ai.py
+      - name: Validate Wrangler configuration template
+        run: |
+          test -s backend/cloudflare-worker/wrangler.toml.example
+          grep -q '^main = "src/index.js"$' backend/cloudflare-worker/wrangler.toml.example
