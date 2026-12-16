@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+
+let ipCounter = 1;
+const request = (path, init = {}) => {
+  const headers = new Headers(init.headers || {});
+  if (!headers.has("CF-Connecting-IP")) {
+    headers.set("CF-Connecting-IP", `198.51.100.${ipCounter++}`);
+  }
+  return new Request("https://worker.test" + path, { ...init, headers });
+};
+const envWithAI = (run = async () => ({ response: "أهلاً بك في SmartFarmAI." })) => ({
+  AI: { run },
+});
+
+test("health endpoint reports Workers AI binding without exposing secrets", async () => {
+  const response = await worker.fetch(request("/health"), envWithAI());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.configured, true);
+  assert.equal(body.provider, "Cloudflare Workers AI");
+  assert.equal(JSON.stringify(body).includes("API_KEY"), false);
+});
+
+test("health endpoint clearly reports missing AI binding", async () => {
+  const response = await worker.fetch(request("/health"), {});
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).configured, false);
+});
+
+test("unknown routes return 404 and OPTIONS preflight returns 204", async () => {
+  assert.equal((await worker.fetch(request("/missing"), envWithAI())).status, 404);
+  assert.equal((await worker.fetch(request("/v1/chat", { method: "OPTIONS" }), {})).status, 204);
+});
+
+test("chat accepts a valid public request and returns Workers AI response", async () => {
+  let calledModel = "";
+  let calledInput;
+  const env = envWithAI(async (model, input) => {
+    calledModel = model;
+    calledInput = input;
+    return { response: "افحص الجذور والتربة قبل اتخاذ القرار." };
+  });
+  const response = await worker.fetch(request("/v1/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "ما أعراض تعفن الجذور؟" }),
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.reply, "افحص الجذور والتربة قبل اتخاذ القرار.");
+  assert.equal(calledModel, "@cf/meta/llama-3.2-3b-instruct");
+  assert.equal(calledInput.messages.at(-1).content, "ما أعراض تعفن الجذور؟");
+  assert.equal(calledInput.max_tokens, 900);
+});
+
+test("chat rejects malformed JSON and empty messages", async () => {
+  assert.equal((await worker.fetch(request("/v1/chat", {
+    method: "POST", body: "{",
+  }), envWithAI())).status, 400);
+  assert.equal((await worker.fetch(request("/v1/chat", {
+    method: "POST", body: JSON.stringify({ message: "  " }),
+  }), envWithAI())).status, 400);
+});
+
+test("chat rejects oversized declared and actual payloads", async () => {
+  assert.equal((await worker.fetch(request("/v1/chat", {
+    method: "POST", headers: { "Content-Length": "12001" }, body: "{}",
+  }), envWithAI())).status, 413);
+  const oversized = JSON.stringify({ message: "x".repeat(12001) });
+  assert.equal((await worker.fetch(request("/v1/chat", {
+    method: "POST", body: oversized,
+  }), envWithAI())).status, 413);
+});
+
+test("chat returns a clear error when Workers AI binding is missing", async () => {
+  const response = await worker.fetch(request("/v1/chat", {
+    method: "POST", body: JSON.stringify({ message: "مرحبا" }),
+  }), {});
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /غير مربوطة/);
+});
+
+test("chat rejects an empty model response", async () => {
+  const response = await worker.fetch(request("/v1/chat", {
+    method: "POST", body: JSON.stringify({ message: "مرحبا" }),
+  }), envWithAI(async () => ({ response: "" })));
+  assert.equal(response.status, 502);
+});
+
+test("chat converts model quota errors to a rate-limit response", async () => {
+  const response = await worker.fetch(request("/v1/chat", {
+    method: "POST", body: JSON.stringify({ message: "مرحبا" }),
+  }), envWithAI(async () => { throw new Error("daily free allocation exceeded limit"); }));
+  assert.equal(response.status, 429);
+});
+
+test("per-IP cooldown rejects a second immediate request from the same IP", async () => {
+  const ip = "203.0.113.240";
+  const send = () => worker.fetch(request("/v1/chat", {
+    method: "POST",
+    headers: { "CF-Connecting-IP": ip },
+    body: JSON.stringify({ message: "مرحبا" }),
+  }), envWithAI());
+  assert.equal((await send()).status, 200);
+  assert.equal((await send()).status, 429);
+});
