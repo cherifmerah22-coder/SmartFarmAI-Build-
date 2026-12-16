@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/android-apk.yml'
+      - 'ci/apply_remaining_features.py'
 
 permissions:
   contents: write
