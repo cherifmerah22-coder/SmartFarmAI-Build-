@@ -221,10 +221,11 @@ private fun FarmWeatherScreen(modifier: Modifier = Modifier) {
     var weather by remember { mutableStateOf<FarmWeather?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         try {
             weather = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                WeatherService.load(androidx.compose.ui.platform.LocalContext.current)
+                WeatherService.load(context)
             }
         } catch (e: Exception) { error = e.message ?: "تعذر جلب الطقس" }
         loading = false
