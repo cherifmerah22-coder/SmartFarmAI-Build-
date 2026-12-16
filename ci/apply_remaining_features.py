@@ -4,7 +4,7 @@ root=Path("SmartFarmAI");app=root/"app";main=app/"src/main/java/com/smartfarm/ai
 s=main.read_text(encoding="utf-8")
 for imp in (
     "import androidx.compose.foundation.layout.Box",
-    "import androidx.compose.foundation.layout.verticalScroll",
+    "import androidx.compose.foundation.verticalScroll",
     "import kotlinx.coroutines.Dispatchers",
     "import kotlinx.coroutines.withContext",
     "import androidx.compose.material3.DropdownMenu",
