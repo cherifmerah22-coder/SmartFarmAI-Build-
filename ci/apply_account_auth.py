@@ -35,7 +35,7 @@ manifest.write_text(m,encoding="utf-8")
 
 s=main.read_text(encoding="utf-8")
 if "18 -> AccountScreen" not in s:
-    s,n=re.subn(r'(?m)^(\s*)else\s*->\s*FarmOperationsScreen\([^\n]*\)',
+    s,n=re.subn(r'(?m)^(\s*)else\s*->\s*(?:FarmOperationsScreen|TaskScreen)\([^\n]*\)',
         r'\g<1>18 -> AccountScreen(Modifier.padding(padding))\n\g<1>else -> FarmOperationsScreen(Modifier.padding(padding))',s,count=1)
     if n!=1: raise SystemExit("Could not insert account destination")
 anchor='DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleBlue, 17, onNavigate, Modifier.weight(1f))'
