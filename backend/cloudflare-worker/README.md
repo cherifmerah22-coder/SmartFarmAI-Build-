@@ -1,0 +1,27 @@
+# SmartFarmAI Cloud AI backend
+
+This Cloudflare Worker uses Cloudflare Workers AI through the `AI` binding. It does not call OpenAI and does not require an OpenAI API key, prepaid API credits, or an app bearer token.
+
+## Free usage
+
+Cloudflare Workers AI currently includes a free daily allocation of 10,000 Neurons on the Workers Free plan. The allowance resets daily at 00:00 UTC. Requests stop after the free daily allocation is consumed; the Worker does not intentionally switch to a paid provider or paid API. Check Cloudflare's current pricing and model restrictions before relying on the service.
+
+The configured model is `@cf/meta/llama-3.2-3b-instruct`.
+
+## Deploy
+
+1. Ensure the Cloudflare account has Workers AI available.
+2. The Wrangler config `wrangler.toml.example` includes the required `[ai]` binding.
+3. For GitHub Actions deployment, configure only these repository Actions secrets:
+   - `CLOUDFLARE_API_TOKEN` — token with permission to edit/deploy Workers.
+   - `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
+4. Run **Actions → Deploy SmartFarmAI Cloud AI** manually.
+
+The workflow runs backend tests, then deploys the Worker. It no longer reads or uploads `OPENAI_API_KEY` or `APP_ACCESS_TOKEN`.
+
+## Endpoints
+
+- `GET /health` reports whether the Workers AI binding is available.
+- `POST /v1/chat` accepts JSON `{"message":"..."}` and returns `{"reply":"...","model":"..."}`.
+
+The public endpoint has a basic per-IP cooldown and request-size limits. Configure a Cloudflare edge rate-limiting rule before broad public distribution. The daily free AI allocation is shared by the Cloudflare account and can be exhausted by aggregate usage.
