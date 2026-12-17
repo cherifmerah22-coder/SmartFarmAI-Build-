@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/android-apk.yml'
       - 'ci/apply_remaining_features.py'
+      - 'ci/apply_modern_dashboard.py'
 
 permissions:
   contents: write
