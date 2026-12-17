@@ -6,27 +6,27 @@ root = Path("SmartFarmAI/app/src/main")
 main = root / "java/com/smartfarm/ai/MainActivity.kt"
 source = main.read_text(encoding="utf-8")
 
-# Apply a soft green theme consistently at the application root.
-if "import androidx.compose.material3.lightColorScheme" not in source:
-    source = source.replace("package com.smartfarm.ai", "package com.smartfarm.ai\nimport androidx.compose.material3.lightColorScheme", 1)
+# Apply the requested dark forest-green theme consistently at the application root.
+if "import androidx.compose.material3.darkColorScheme" not in source:
+    source = source.replace("package com.smartfarm.ai", "package com.smartfarm.ai\nimport androidx.compose.material3.darkColorScheme", 1)
 if "import androidx.compose.foundation.clickable" not in source:
     source = source.replace("import androidx.compose.foundation.layout.*", "import androidx.compose.foundation.layout.*\nimport androidx.compose.foundation.clickable", 1)
 if "import androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.semantics.contentDescription" not in source:
     source = source.replace("import androidx.compose.foundation.clickable", "import androidx.compose.foundation.clickable\nimport androidx.compose.ui.semantics.semantics\nimport androidx.compose.ui.semantics.contentDescription", 1)
 
-theme = """MaterialTheme(colorScheme = lightColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF2E7D5B),
+theme = """MaterialTheme(colorScheme = darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF00D66B),
             onPrimary = androidx.compose.ui.graphics.Color.White,
-            secondary = androidx.compose.ui.graphics.Color(0xFF76B7D8),
-            tertiary = androidx.compose.ui.graphics.Color(0xFF9BCB8A),
-            background = androidx.compose.ui.graphics.Color(0xFFF0F8EC),
-            surface = androidx.compose.ui.graphics.Color(0xFFFAFFF8),
-            surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE4F1E4),
-            error = androidx.compose.ui.graphics.Color(0xFFB3261E)
+            secondary = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+            tertiary = androidx.compose.ui.graphics.Color(0xFF8BCFAD),
+            background = androidx.compose.ui.graphics.Color(0xFF002B18),
+            surface = androidx.compose.ui.graphics.Color(0xFF073B28),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF10543A),
+            error = androidx.compose.ui.graphics.Color(0xFFFF4545)
         )) {"""
 if "MaterialTheme {" in source:
     source = source.replace("MaterialTheme {", theme, 1)
-elif "lightColorScheme(" not in source:
+elif "darkColorScheme(" not in source:
     raise SystemExit("Could not locate the root MaterialTheme")
 
 # Replace only the old horizontal bottom navigation strip. The individual
@@ -78,10 +78,10 @@ private fun ModernFarmDashboard(
     val trees by dao.observeTrees().collectAsState(initial = emptyList())
     val issues by dao.observeIssues().collectAsState(initial = emptyList())
     val openIssues = issues.count { it.status == "مفتوحة" }
-    val paleGreen = androidx.compose.ui.graphics.Color(0xFFE8F5E9)
-    val paleBlue = androidx.compose.ui.graphics.Color(0xFFE4F3FC)
-    val paleMint = androidx.compose.ui.graphics.Color(0xFFDDF1E8)
-    val paleSky = androidx.compose.ui.graphics.Color(0xFFEAF4FF)
+    val paleGreen = androidx.compose.ui.graphics.Color(0xFF075B35)
+    val paleBlue = androidx.compose.ui.graphics.Color(0xFF123F55)
+    val paleMint = androidx.compose.ui.graphics.Color(0xFF0A4931)
+    val paleSky = androidx.compose.ui.graphics.Color(0xFF164B63)
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -90,13 +90,13 @@ private fun ModernFarmDashboard(
     ) {
         Card(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF2E7654)),
+            colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF075B35)),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("🌿 مزرعة جميلة وذكية", color = androidx.compose.ui.graphics.Color.White,
                     style = MaterialTheme.typography.headlineSmall)
-                Text("كل المزرعة في مكان واحد", color = androidx.compose.ui.graphics.Color(0xFFE2F4E8),
+                Text("كل المزرعة في مكان واحد", color = androidx.compose.ui.graphics.Color(0xFFB8F3D2),
                     style = MaterialTheme.typography.titleMedium)
                 Text("تابع البستان والمياه والحيوانات والطاقة وسجلات العمل بسهولة.",
                     color = androidx.compose.ui.graphics.Color.White,
@@ -105,14 +105,14 @@ private fun ModernFarmDashboard(
         }
 
         Text("ملخص المزرعة", style = MaterialTheme.typography.titleLarge,
-            color = androidx.compose.ui.graphics.Color(0xFF245B42))
+            color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardMetric("🌳", "الأشجار المسجلة", trees.size.toString(), paleGreen, Modifier.weight(1f))
             DashboardMetric("🔔", "المشكلات المفتوحة", openIssues.toString(), paleBlue, Modifier.weight(1f))
         }
 
         Text("أقسام المزرعة", style = MaterialTheme.typography.titleLarge,
-            color = androidx.compose.ui.graphics.Color(0xFF245B42))
+            color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "التقارير والإرشادات", paleGreen, 14, onNavigate, Modifier.weight(1f))
             DashboardTile("☁️", "المساعد السحابي", "محادثة الذكاء الاصطناعي", paleBlue, 16, onNavigate, Modifier.weight(1f))
@@ -162,7 +162,7 @@ private fun ModernFarmDashboard(
         }
         Text("البيانات غير المقاسة لا تُعرض كأنها قياسات فعلية.",
             style = MaterialTheme.typography.bodySmall,
-            color = androidx.compose.ui.graphics.Color(0xFF52735E))
+            color = androidx.compose.ui.graphics.Color(0xFFB8D8C5))
     }
 }
 
@@ -176,7 +176,7 @@ private fun DashboardMetric(
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(icon, style = MaterialTheme.typography.headlineMedium)
             Text(value, style = MaterialTheme.typography.headlineSmall,
-                color = androidx.compose.ui.graphics.Color(0xFF245B42))
+                color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
             Text(label, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -194,17 +194,17 @@ private fun DashboardTile(
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFD5ECFA)),
+            Card(colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFF164B63)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
                 Box(Modifier.padding(horizontal = 11.dp, vertical = 7.dp)) {
                     Text(icon, style = MaterialTheme.typography.headlineMedium)
                 }
             }
             Text(title, style = MaterialTheme.typography.titleMedium,
-                color = androidx.compose.ui.graphics.Color(0xFF245B42))
+                color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
             Text(detail, style = MaterialTheme.typography.bodySmall)
             Text("فتح القسم  ›", style = MaterialTheme.typography.labelMedium,
-                color = androidx.compose.ui.graphics.Color(0xFF2877A5))
+                color = androidx.compose.ui.graphics.Color(0xFF38BDF8))
         }
     }
 }
@@ -218,11 +218,11 @@ icon = res / "ic_smartfarm_launcher.xml"
 icon.write_text('''<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#EAF7E7" android:pathData="M0,0h108v108h-108z"/>
-    <path android:fillColor="#2E7654" android:pathData="M54,12C33,12 16,29 16,50c0,22 17,39 38,39s38,-17 38,-39C92,29 75,12 54,12z"/>
-    <path android:fillColor="#BDE5F7" android:pathData="M54,24c-12,8 -19,18 -19,29 0,10 8,17 19,17s19,-7 19,-17C73,42 66,32 54,24z"/>
-    <path android:fillColor="#DDF3D6" android:pathData="M50,47h8v35h-8z"/>
-    <path android:fillColor="#8BCB82" android:pathData="M54,33c-7,7 -10,13 -10,19 0,6 4,10 10,10s10,-4 10,-10c0,-6 -3,-12 -10,-19z"/>
+    <path android:fillColor="#002B18" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#075B35" android:pathData="M54,12C33,12 16,29 16,50c0,22 17,39 38,39s38,-17 38,-39C92,29 75,12 54,12z"/>
+    <path android:fillColor="#38BDF8" android:pathData="M54,24c-12,8 -19,18 -19,29 0,10 8,17 19,17s19,-7 19,-17C73,42 66,32 54,24z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M50,47h8v35h-8z"/>
+    <path android:fillColor="#00D66B" android:pathData="M54,33c-7,7 -10,13 -10,19 0,6 4,10 10,10s10,-4 10,-10c0,-6 -3,-12 -10,-19z"/>
     <path android:fillColor="#FFFFFF" android:pathData="M25,91h58v5h-58z"/>
 </vector>
 ''', encoding="utf-8")
