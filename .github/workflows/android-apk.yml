@@ -8,6 +8,7 @@ on:
       - 'ci/apply_remaining_features.py'
       - 'ci/apply_modern_dashboard.py'
       - 'ci/verify_remaining_features.py'
+      - 'SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt'
 
 permissions:
   contents: write
