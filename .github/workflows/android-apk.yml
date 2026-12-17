@@ -303,7 +303,13 @@ jobs:
           mkdir -p release-assets
           echo "Disk space after cleanup:"
           df -h
-          split -b 500M -d -a 2 "$APK" release-assets/SmartFarmAI-0.6.2-APK.part-
+          APK_SIZE=$(stat -c%s "$APK")
+          if [ "$APK_SIZE" -le 500000000 ]; then
+            cp "$APK" release-assets/SmartFarmAI-0.6.2.apk
+            echo "APK is small enough for a direct installable release asset."
+          else
+            split -b 500M -d -a 2 "$APK" release-assets/SmartFarmAI-0.6.2-APK.part-
+          fi
           sha256sum "$APK" | awk '{print $1 "  SmartFarmAI-0.6.2.apk"}' > release-assets/SmartFarmAI-0.6.2.apk.sha256
           ls -lh release-assets/
 
@@ -315,12 +321,12 @@ jobs:
           body: |
             Android debug APK 0.6.2 (versionCode 15). The abandoned on-device chat model is excluded; the cloud assistant remains separate from farm monitoring and reports.
 
-            Download every file named SmartFarmAI-0.6.2-APK.part-XX into the same folder, then join them in Termux:
+            If SmartFarmAI-0.6.2.apk is present, download that single APK and install it directly.
+            If the APK is split into SmartFarmAI-0.6.2-APK.part-XX files, download all parts into one folder and join them in Termux:
 
             cat SmartFarmAI-0.6.2-APK.part-* > SmartFarmAI-0.6.2.apk
-            sha256sum SmartFarmAI-0.6.2.apk
 
-            Verify the reconstructed APK using: sha256sum -c SmartFarmAI-0.6.2.apk.sha256
+            Verify the APK using: sha256sum -c SmartFarmAI-0.6.2.apk.sha256
 
             This is a debug-signed build, not a production release. Camera stream compatibility still requires testing with the actual cameras.
           files: |
