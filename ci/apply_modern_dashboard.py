@@ -142,7 +142,7 @@ private fun ModernFarmDashboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("🌦️", "الطقس", "توقعات موقع المزرعة", paleBlue, 13, onNavigate, Modifier.weight(1f))
-            DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleGreen, 17, onNavigate, Modifier.weight(1f))
+            DashboardTile("✓", "المهام", "خطة العمل والمراجعة", paleGreen, 11, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("📷", "الكاميرات", "إعدادات وربط الكاميرات", paleGreen, 15, onNavigate, Modifier.weight(1f))
