@@ -62,6 +62,12 @@ source, route_count = re.subn(
 if route_count != 1:
     raise SystemExit("Could not find the home destination in FarmApp")
 
+# Preserve the existing task-management screen in the new dashboard navigation.
+task_route = '            10 -> TreeObservationScreen(trees, treeObservations, dao, Modifier.padding(padding))'
+if task_route not in source:
+    raise SystemExit("Could not locate the tree-observation route for task routing")
+source = source.replace(task_route, task_route + '\\n            11 -> TaskScreen(tasks, dao, Modifier.padding(padding))', 1)
+
 # Remove a previous copy of this dashboard before appending the updated one.
 marker = "@Composable\nprivate fun ModernFarmDashboard("
 start = source.find(marker)
@@ -114,7 +120,7 @@ private fun ModernFarmDashboard(
         Text("أقسام المزرعة", style = MaterialTheme.typography.titleLarge,
             color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "إرشادات ومتابعة المشكلات", paleGreen, 12, onNavigate, Modifier.weight(1f))
+            DashboardTile("📒", "سجل المزرعة", "تسجيل الأعمال والقراءات يدوياً", paleGreen, 12, onNavigate, Modifier.weight(1f))
             DashboardTile("☁️", "المساعد السحابي", "محادثة الذكاء الاصطناعي", paleBlue, 16, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
