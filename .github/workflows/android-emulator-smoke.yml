@@ -56,8 +56,12 @@ jobs:
           tag="smartfarmai-v0.6.2-build-${RUN_NUMBER}"
           mkdir -p release-parts
           gh release download "$tag" --repo "$GH_REPO" --dir release-parts
-          test "$(find release-parts -maxdepth 1 -name 'SmartFarmAI-0.6.2-APK.part-*' | wc -l)" -eq 5
-          cat release-parts/SmartFarmAI-0.6.2-APK.part-* > SmartFarmAI-0.6.2.apk
+          if [ -s release-parts/SmartFarmAI-0.6.2.apk ]; then
+            cp release-parts/SmartFarmAI-0.6.2.apk .
+          else
+            test "$(find release-parts -maxdepth 1 -name 'SmartFarmAI-0.6.2-APK.part-*' | wc -l)" -eq 5
+            cat release-parts/SmartFarmAI-0.6.2-APK.part-* > SmartFarmAI-0.6.2.apk
+          fi
           cp release-parts/SmartFarmAI-0.6.2.apk.sha256 .
           sha256sum -c SmartFarmAI-0.6.2.apk.sha256
 
