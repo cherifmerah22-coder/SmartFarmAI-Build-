@@ -114,7 +114,7 @@ private fun ModernFarmDashboard(
         Text("أقسام المزرعة", style = MaterialTheme.typography.titleLarge,
             color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DashboardTile("📊", "التقرير اليومي", "ملخص نشاط المزرعة", paleGreen, 14, onNavigate, Modifier.weight(1f))
+            DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "إرشادات ومتابعة المشكلات", paleGreen, 12, onNavigate, Modifier.weight(1f))
             DashboardTile("☁️", "المساعد السحابي", "محادثة الذكاء الاصطناعي", paleBlue, 16, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -142,23 +142,11 @@ private fun ModernFarmDashboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("🌦️", "الطقس", "توقعات موقع المزرعة", paleBlue, 13, onNavigate, Modifier.weight(1f))
-            DashboardTile("✓", "المهام", "خطة العمل والمراجعة", paleGreen, 11, onNavigate, Modifier.weight(1f))
+            DashboardTile("📊", "التقرير اليومي", "ملخص نشاط المزرعة", paleGreen, 14, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("📷", "الكاميرات", "إعدادات وربط الكاميرات", paleGreen, 15, onNavigate, Modifier.weight(1f))
-            DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "إرشادات ومتابعة المشكلات", paleBlue, 12, onNavigate, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleBlue, 17, onNavigate, Modifier.weight(1f))
-            Card(Modifier.weight(1f).fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = paleGreen),
-                elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("🌱", style = MaterialTheme.typography.headlineMedium)
-                    Text("متابعة المزرعة", style = MaterialTheme.typography.titleMedium)
-                    Text("اختر أي قسم لفتحه", style = MaterialTheme.typography.bodySmall)
-                }
-            }
         }
         Text("البيانات غير المقاسة لا تُعرض كأنها قياسات فعلية.",
             style = MaterialTheme.typography.bodySmall,
