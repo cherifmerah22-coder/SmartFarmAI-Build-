@@ -66,7 +66,7 @@ if route_count != 1:
 task_route = '            10 -> TreeObservationScreen(trees, treeObservations, dao, Modifier.padding(padding))'
 if task_route not in source:
     raise SystemExit("Could not locate the tree-observation route for task routing")
-source = source.replace(task_route, task_route + '\\n            11 -> TaskScreen(tasks, dao, Modifier.padding(padding))', 1)
+source = source.replace(task_route, task_route + '\n            11 -> TaskScreen(tasks, dao, Modifier.padding(padding))', 1)
 
 # Remove a previous copy of this dashboard before appending the updated one.
 marker = "@Composable\nprivate fun ModernFarmDashboard("
