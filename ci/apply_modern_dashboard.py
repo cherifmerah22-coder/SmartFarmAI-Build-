@@ -114,7 +114,7 @@ private fun ModernFarmDashboard(
         Text("أقسام المزرعة", style = MaterialTheme.typography.titleLarge,
             color = androidx.compose.ui.graphics.Color(0xFFFFFFFF))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "التقارير والإرشادات", paleGreen, 14, onNavigate, Modifier.weight(1f))
+            DashboardTile("📊", "التقرير اليومي", "ملخص نشاط المزرعة", paleGreen, 14, onNavigate, Modifier.weight(1f))
             DashboardTile("☁️", "المساعد السحابي", "محادثة الذكاء الاصطناعي", paleBlue, 16, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -142,11 +142,11 @@ private fun ModernFarmDashboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("🌦️", "الطقس", "توقعات موقع المزرعة", paleBlue, 13, onNavigate, Modifier.weight(1f))
-            DashboardTile("📊", "التقرير اليومي", "ملخص نشاط المزرعة", paleGreen, 14, onNavigate, Modifier.weight(1f))
+            DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleGreen, 17, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("📷", "الكاميرات", "إعدادات وربط الكاميرات", paleGreen, 15, onNavigate, Modifier.weight(1f))
-            DashboardTile("☁️", "المساعد السحابي", "محادثة الذكاء الاصطناعي", paleBlue, 16, onNavigate, Modifier.weight(1f))
+            DashboardTile("🔎", "تحليل وتنبيهات المزرعة", "إرشادات ومتابعة المشكلات", paleBlue, 12, onNavigate, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleBlue, 17, onNavigate, Modifier.weight(1f))
