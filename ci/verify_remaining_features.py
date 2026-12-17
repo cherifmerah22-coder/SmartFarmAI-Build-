@@ -8,7 +8,7 @@ cloud=(base/"CloudAiClient.kt").read_text(encoding="utf-8")
 journal=(base/"FarmJournal.kt").read_text(encoding="utf-8")
 checks={
  "modern dashboard is installed as home":"0 -> ModernFarmDashboard(dao, { tab = it }, Modifier.padding(padding))" in main,
- "modern farm color theme is applied globally":"lightColorScheme(" in main and "0xFF2E7D5B" in main,
+ "modern farm color theme is applied globally":"darkColorScheme(" in main and "0xFF002B18" in main and "0xFF00D66B" in main and "0xFF38BDF8" in main,
  "dashboard uses farm branding and colorful section icons":"مزرعة جميلة وذكية" in main and all(x in main for x in ["🌳","💧","🐔","🐕","📷","⚡","🌦️"]),
  "old bottom navigation removed":"bottomBar =" not in main,
  "cloud AI screen wired into navigation":"16 -> CloudAiScreen" in main,
