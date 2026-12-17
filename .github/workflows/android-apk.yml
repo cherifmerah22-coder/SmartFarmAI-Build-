@@ -7,6 +7,7 @@ on:
       - '.github/workflows/android-apk.yml'
       - 'ci/apply_remaining_features.py'
       - 'ci/apply_modern_dashboard.py'
+      - 'ci/verify_remaining_features.py'
 
 permissions:
   contents: write
