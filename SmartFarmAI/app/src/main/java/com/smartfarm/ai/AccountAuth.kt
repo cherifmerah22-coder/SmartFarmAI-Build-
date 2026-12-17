@@ -99,27 +99,39 @@ object SupabaseEmailAuth {
     suspend fun logout(s:SmartFarmSession?)=withContext(Dispatchers.IO){
         if(s!=null&&configured)try{post("/auth/v1/logout",JSONObject(),s.accessToken)}catch(_:Exception){}
     }
-}
+    suspend fun sendEmailCode(email:String,createUser:Boolean)=withContext(Dispatchers.IO){
+        post("/auth/v1/otp",JSONObject().put("email",email).put("create_user",createUser))
+    }
+    suspend fun verifyEmailCode(email:String,code:String,type:String)=withContext(Dispatchers.IO){
+        parse(post("/auth/v1/verify",JSONObject().put("email",email).put("token",code).put("type",type)),email)
+            ?:throw IllegalStateException("لم يرجع الخادم جلسة دخول. تحقق من الرمز أو إعداد قالب البريد.")
+    }
 
+}
 @Composable
 fun AccountScreen(modifier:Modifier=Modifier) {
-    val context=LocalContext.current;val scope=rememberCoroutineScope()
-    var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
-    var mode by remember{mutableStateOf("login")};var session by remember{mutableStateOf(SecureSessionStore.load(context))}
-    var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var refreshFailed by remember{mutableStateOf(false)}
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    var email by remember{mutableStateOf("")}
+    var code by remember{mutableStateOf("")}
+    var mode by remember{mutableStateOf("login")}
+    var verifyType by remember{mutableStateOf("email")}
+    var session by remember{mutableStateOf(SecureSessionStore.load(context))}
+    var status by remember{mutableStateOf("")}
+    var busy by remember{mutableStateOf(false)}
+    var refreshFailed by remember{mutableStateOf(false)}
     LaunchedEffect(Unit) {
         val current=session
         status=when {
-            !SupabaseEmailAuth.configured -> "الحساب اختياري. لم يُضبط خادم Supabase بعد؛ يظل التطبيق يعمل محلياً."
+            !SupabaseEmailAuth.configured -> "الحساب السحابي غير مهيأ بعد. يمكنك متابعة العمل محلياً دون إنترنت."
             current!=null && current.expiresAt<System.currentTimeMillis()+60_000L && current.refreshToken.isNotBlank() -> {
                 try {
                     val renewed=SupabaseEmailAuth.refresh(current)
-                    SecureSessionStore.save(context,renewed)
-                    session=renewed
+                    SecureSessionStore.save(context,renewed);session=renewed
                     "تم تجديد جلسة الحساب بأمان."
                 } catch(_:Exception) {
                     refreshFailed=true
-                    "تعذر تجديد الجلسة حالياً. يمكنك متابعة العمل محلياً، ثم إعادة تسجيل الدخول عند توفر الإنترنت."
+                    "تعذر تجديد الجلسة حالياً. يمكنك متابعة العمل محلياً."
                 }
             }
             current!=null && current.expiresAt<System.currentTimeMillis() -> "انتهت الجلسة؛ أعد تسجيل الدخول. بيانات المزرعة المحلية محفوظة."
@@ -127,46 +139,91 @@ fun AccountScreen(modifier:Modifier=Modifier) {
             else -> "يمكنك متابعة استعمال المزرعة دون تسجيل الدخول."
         }
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("الحساب وربط الأجهزة",style=MaterialTheme.typography.headlineSmall)
-        Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Text("الدخول اختياري",style=MaterialTheme.typography.titleMedium)
-            Text("تعمل المزرعة دون إنترنت. تسجيل الدخول متاح اختيارياً؛ مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد، ولن تُحذف بيانات هذا الهاتف.")
-            Text(if(SupabaseEmailAuth.configured)"إعداد الخادم: جاهز" else "إعداد الخادم: ينتظر رابط المشروع والمفتاح العام")
-        }}
-        if(session!=null) {
-            Text("الحساب: "+session!!.email,style=MaterialTheme.typography.titleMedium)
-            Button(enabled=!busy,onClick={busy=true;scope.launch{SupabaseEmailAuth.logout(session);SecureSessionStore.clear(context);session=null;refreshFailed=false;password="";status="انتهت الجلسة على هذا الجهاز. بيانات المزرعة لم تتغير.";busy=false}},modifier=Modifier.fillMaxWidth()){Text("تسجيل الخروج")}
-            if(refreshFailed || session!!.expiresAt<System.currentTimeMillis()) {
-                OutlinedButton(onClick={SecureSessionStore.clear(context);session=null;refreshFailed=false;password="";status="يمكنك تسجيل الدخول مجدداً عند توفر الاتصال."},modifier=Modifier.fillMaxWidth()){Text("إعادة تسجيل الدخول")}
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("🌱",style=MaterialTheme.typography.displaySmall)
+                Text("SmartFarmAI",style=MaterialTheme.typography.headlineMedium,color=MaterialTheme.colorScheme.primary)
+                Text("مزرعتك الذكية في مكان واحد",style=MaterialTheme.typography.bodyMedium)
             }
-        } else if(!SupabaseEmailAuth.configured) {
-            Text(status,color=MaterialTheme.colorScheme.error)
-        } else {
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                OutlinedButton(onClick={mode="login";status=""},modifier=Modifier.weight(1f)){Text("دخول")}
-                OutlinedButton(onClick={mode="register";status=""},modifier=Modifier.weight(1f)){Text("حساب جديد")}
-                OutlinedButton(onClick={mode="recover";status=""},modifier=Modifier.weight(1f)){Text("استعادة")}
-            }
-            OutlinedTextField(email,{email=it;status=""},modifier=Modifier.fillMaxWidth(),label={Text("البريد الإلكتروني")},singleLine=true)
-            if(mode!="recover")OutlinedTextField(password,{password=it;status=""},modifier=Modifier.fillMaxWidth(),label={Text("كلمة المرور")},visualTransformation=PasswordVisualTransformation(),singleLine=true)
-            Button(enabled=!busy,onClick={
-                val e=email.trim()
-                if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches())status="أدخل بريداً إلكترونياً صحيحاً."
-                else if(mode!="recover"&&password.length<8)status="كلمة المرور يجب أن تكون 8 أحرف على الأقل."
-                else {busy=true;status="جارٍ الاتصال…";scope.launch{
-                    try {
-                        when(mode){
-                            "login"->{val s=SupabaseEmailAuth.login(e,password);SecureSessionStore.save(context,s);session=s;status="تم تسجيل الدخول وحفظ الجلسة بتشفير Android Keystore."}
-                            "register"->{val s=SupabaseEmailAuth.register(e,password);if(s!=null){SecureSessionStore.save(context,s);session=s;status="تم إنشاء الحساب وتسجيل الدخول."}else status="أُرسل طلب التسجيل. تحقق من بريدك ثم سجّل الدخول."}
-                            else->{SupabaseEmailAuth.recover(e);status="إذا كان البريد مسجلاً فستصلك رسالة استعادة."}
-                        }
-                    }catch(ex:Exception){status=ex.message?:"تعذر إكمال الطلب."}
-                    busy=false
-                }}
-            },modifier=Modifier.fillMaxWidth()){Text(if(busy)"يرجى الانتظار…" else when(mode){"login"->"تسجيل الدخول";"register"->"إنشاء الحساب";else->"إرسال رابط الاستعادة"})}
         }
-        if(status.isNotBlank())Text(status)
-        Text("كلمات مرور الكاميرات وأسرار الأجهزة ونموذج الذكاء الاصطناعي المحلي لا تُرفع إلى الحساب.",style=MaterialTheme.typography.bodySmall)
+        if(session!=null) {
+            Text("الحساب وربط الأجهزة",style=MaterialTheme.typography.headlineSmall)
+            Text("البريد الإلكتروني: "+session!!.email,style=MaterialTheme.typography.titleMedium)
+            Text(status,style=MaterialTheme.typography.bodyMedium)
+            Button(enabled=!busy,onClick={
+                busy=true;scope.launch {
+                    SupabaseEmailAuth.logout(session)
+                    SecureSessionStore.clear(context);session=null;refreshFailed=false
+                    status="تم تسجيل الخروج من هذا الجهاز. بيانات المزرعة المحلية محفوظة."
+                    busy=false
+                }
+            },modifier=Modifier.fillMaxWidth()){Text("تسجيل الخروج")}
+            if(refreshFailed) OutlinedButton(onClick={SecureSessionStore.clear(context);session=null;refreshFailed=false},
+                modifier=Modifier.fillMaxWidth()){Text("إعادة تسجيل الدخول")}
+        } else {
+            Text(if(mode=="verify")"تحقق من بريدك الإلكتروني" else "مرحباً بك",
+                style=MaterialTheme.typography.headlineSmall)
+            Text(if(mode=="verify")"أدخل رمز التحقق الذي أرسلناه إلى بريدك." else
+                "سجّل الدخول أو أنشئ حساباً. يمكنك استعمال المزرعة دون اتصال بالإنترنت.",
+                style=MaterialTheme.typography.bodyMedium)
+            if(mode!="verify") {
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected=mode=="login",onClick={mode="login";status=""},label={Text("تسجيل الدخول")})
+                    FilterChip(selected=mode=="register",onClick={mode="register";status=""},label={Text("إنشاء حساب")})
+                }
+                OutlinedTextField(value=email,onValueChange={email=it.trim();status=""},
+                    modifier=Modifier.fillMaxWidth(),label={Text("البريد الإلكتروني")},
+                    placeholder={Text("example@email.com")},singleLine=true)
+                Button(enabled=!busy,onClick={
+                    val e=email.trim()
+                    if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()) status="أدخل بريداً إلكترونياً صحيحاً."
+                    else if(!SupabaseEmailAuth.configured) status="خدمة الحسابات غير مهيأة بعد؛ العمل المحلي متاح."
+                    else {
+                        busy=true;status="جارٍ إرسال رمز التحقق…"
+                        scope.launch {
+                            try {
+                                SupabaseEmailAuth.sendEmailCode(e,mode=="register")
+                                verifyType=if(mode=="register")"signup" else "email"
+                                mode="verify"
+                                status="أرسلنا رمز التحقق إلى بريدك الإلكتروني."
+                            } catch(ex:Exception){status=ex.message?:"تعذر إرسال الرمز."}
+                            busy=false
+                        }
+                    }
+                },modifier=Modifier.fillMaxWidth()){Text(if(busy)"يرجى الانتظار…" else "متابعة بالبريد الإلكتروني")}
+            } else {
+                Text(email,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.secondary)
+                OutlinedTextField(value=code,onValueChange={code=it.filter{ch->ch.isDigit()}.take(8)},
+                    modifier=Modifier.fillMaxWidth(),label={Text("رمز التحقق")},singleLine=true)
+                Button(enabled=!busy,onClick={
+                    if(code.length<6) status="أدخل رمز التحقق كاملاً."
+                    else {
+                        busy=true;status="جارٍ التحقق من الرمز…"
+                        scope.launch {
+                            try {
+                                val s=SupabaseEmailAuth.verifyEmailCode(email.trim(),code.trim(),verifyType)
+                                SecureSessionStore.save(context,s);session=s
+                                status="تم التحقق وتسجيل الدخول بنجاح."
+                            } catch(ex:Exception){status=ex.message?:"تعذر التحقق من الرمز."}
+                            busy=false
+                        }
+                    }
+                },modifier=Modifier.fillMaxWidth()){Text(if(busy)"يرجى الانتظار…" else "تأكيد الرمز")}
+                TextButton(onClick={mode="login";code="";status=""}){Text("العودة إلى البريد الإلكتروني")}
+            }
+            if(status.isNotBlank()) Text(status,color=if(status.contains("تعذر")||status.contains("غير مهيأ"))MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
+        }
+        Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant)) {
+            Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("🛡️")
+                Text("بيانات المزرعة تبقى محفوظة محلياً. مزامنة الأجهزة تتطلب إعداد خادم الحسابات وربط قاعدة البيانات.",
+                    style=MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text("لا تُرفع كلمات مرور الكاميرات أو أسرار الأجهزة إلى الحساب.",
+            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
