@@ -216,7 +216,7 @@ jobs:
           import xml.etree.ElementTree as ET
           root = ET.parse("evidence/smartfarmai-ai.xml").getroot()
           labels = [n.attrib.get("text", "") for n in root.iter("node")]
-          required = ["تحليلات ومتابعة المزرعة", "ملخص المزرعة", "المراقبة والتحليل", "المساعد السحابي"]
+          required = ["مساعد مزرعة جميلة وذكية", "المساعد السحابي متصل", "اكتب سؤالك أو تحدث بالإملاء", "إرسال السؤال"]
           missing = [x for x in required if not any(x in label for label in labels)]
           if missing:
               print("AI screen elements missing:", missing)
@@ -230,9 +230,9 @@ jobs:
           root=ET.parse("evidence/smartfarmai-ai.xml").getroot()
           labels=[n.attrib.get("text","") for n in root.iter("node")]
           joined="\n".join(x for x in labels if x)
-          if "تحليلات ومتابعة المزرعة" not in joined:
+          if "مساعد مزرعة جميلة وذكية" not in joined:
               print("AI screen labels:", joined[:5000])
-              raise SystemExit("Farm analytics screen was not found")
+              raise SystemExit("Cloud assistant screen was not found")
           forbidden=("حلّل دون إنترنت","اسألني عن أي موضوع","جارٍ التحليل محلياً","المساعد المحلي جاهز","📱 حلّل محلياً دون إنترنت")
           present=[x for x in forbidden if x in joined]
           if present:
