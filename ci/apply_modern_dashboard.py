@@ -204,33 +204,8 @@ private fun DashboardTile(
 }
 '''
 
-# Create a native Android launcher icon resource, even when the source archive
-# does not yet contain a res directory.
-res = root / "res/drawable"
-res.mkdir(parents=True, exist_ok=True)
-icon = res / "ic_smartfarm_launcher.xml"
-icon.write_text('''<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#002B18" android:pathData="M0,0h108v108h-108z"/>
-    <path android:fillColor="#075B35" android:pathData="M54,12C33,12 16,29 16,50c0,22 17,39 38,39s38,-17 38,-39C92,29 75,12 54,12z"/>
-    <path android:fillColor="#38BDF8" android:pathData="M54,24c-12,8 -19,18 -19,29 0,10 8,17 19,17s19,-7 19,-17C73,42 66,32 54,24z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M50,47h8v35h-8z"/>
-    <path android:fillColor="#00D66B" android:pathData="M54,33c-7,7 -10,13 -10,19 0,6 4,10 10,10s10,-4 10,-10c0,-6 -3,-12 -10,-19z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M25,91h58v5h-58z"/>
-</vector>
-''', encoding="utf-8")
-
-manifest = root / "AndroidManifest.xml"
-manifest_text = manifest.read_text(encoding="utf-8")
-manifest_text, n = re.subn(
-    r'android:label="[^"]+"',
-    'android:label="مزرعة جميلة وذكية" android:icon="@drawable/ic_smartfarm_launcher" android:roundIcon="@drawable/ic_smartfarm_launcher"',
-    manifest_text, count=1
-)
-if n != 1:
-    raise SystemExit("Could not update application label and launcher icon in AndroidManifest.xml")
-manifest.write_text(manifest_text, encoding="utf-8")
+# Preserve the launcher icon already present in the approved source archive.
+# The dashboard redesign must never replace the user's separately approved app icon.
 
 main.write_text(source, encoding="utf-8")
 print("Modern home grid applied; horizontal bottom navigation removed; all original destinations retained; launcher icon and app label updated.")
