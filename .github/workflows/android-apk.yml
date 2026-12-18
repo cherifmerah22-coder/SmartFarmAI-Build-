@@ -80,6 +80,7 @@ jobs:
           python3 ci/apply_remaining_features.py
           python3 ci/apply_modern_dashboard.py
           python3 ci/apply_account_auth.py
+          python3 ci/style_account_screen.py
           # Keep camera enrollment encrypted and inactive until a real stream is verified on the device.
           # Remove all obsolete on-device model/native-chat assets from the reconstructed app.
           rm -f SmartFarmAI/app/src/main/java/com/smartfarm/ai/LocalFarmAi.kt
