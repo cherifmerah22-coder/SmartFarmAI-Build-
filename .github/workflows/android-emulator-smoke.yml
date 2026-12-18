@@ -240,14 +240,28 @@ jobs:
           print("SMARTFARMAI_LOCAL_CHAT_REMOVAL_UI_PASSED")
           print("SMARTFARMAI_AI_SCREEN_UI_PASSED")
           PY
-          # Verify the optional email-account screen and explicitly surface backend/sync readiness.
-          adb shell input keyevent 4
+          # Return through the app's visible Home control. A hardware Back key can
+          # exit the Activity instead of navigating from the AI screen to the dashboard.
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET
+          subprocess.run(["adb","shell","uiautomator","dump","/sdcard/smartfarmai-ai-home.xml"],check=True,stdout=subprocess.DEVNULL)
+          subprocess.run(["adb","pull","/sdcard/smartfarmai-ai-home.xml","evidence/smartfarmai-ai-home.xml"],check=True,stdout=subprocess.DEVNULL)
+          root=ET.parse("evidence/smartfarmai-ai-home.xml").getroot()
+          target=next((n for n in root.iter("node") if "الرئيسية" in (n.attrib.get("text","")+" "+n.attrib.get("content-desc",""))),None)
+          if target is None:
+              raise SystemExit("AI screen Home navigation control not found")
+          m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",target.attrib.get("bounds",""))
+          if not m:
+              raise SystemExit("AI screen Home navigation control has no tappable bounds")
+          x1,y1,x2,y2=map(int,m.groups())
+          subprocess.run(["adb","shell","input","tap",str((x1+x2)//2),str((y1+y2)//2)],check=True)
+          PY
           sleep 2
           python3 - <<'PY'
           import re, subprocess, time, xml.etree.ElementTree as ET
           found = None
           root = None
-          for attempt in range(14):
+          for attempt in range(30):
               subprocess.run(["adb","shell","uiautomator","dump","/sdcard/smartfarmai-account-tile.xml"],check=True,stdout=subprocess.DEVNULL)
               subprocess.run(["adb","pull","/sdcard/smartfarmai-account-tile.xml","evidence/smartfarmai-account-tile.xml"],check=True,stdout=subprocess.DEVNULL)
               root=ET.parse("evidence/smartfarmai-account-tile.xml").getroot()
