@@ -288,7 +288,7 @@ jobs:
           root=ET.parse("evidence/smartfarmai-account.xml").getroot()
           labels=[n.attrib.get("text","") for n in root.iter("node")]
           joined="\n".join(x for x in labels if x)
-          required=["الحساب وربط الأجهزة","الدخول اختياري","مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد"]
+          required=["مرحباً بك","الدخول اختياري","مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد"]
           missing=[x for x in required if x not in joined]
           backend_disclosed=any(x in joined for x in ("لم يُضبط خادم Supabase بعد","إعداد الخادم: ينتظر رابط المشروع والمفتاح العام"))
           if not backend_disclosed:
