@@ -170,6 +170,15 @@ fun AccountScreen(modifier:Modifier=Modifier) {
                 "سجّل الدخول أو أنشئ حساباً. يمكنك استعمال المزرعة دون اتصال بالإنترنت.",
                 style=MaterialTheme.typography.bodyMedium)
             if(mode!="verify") {
+                Text("الدخول اختياري", style=MaterialTheme.typography.labelLarge,
+                    color=MaterialTheme.colorScheme.secondary)
+                Text("مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد",
+                    style=MaterialTheme.typography.bodySmall)
+                Text("إعداد الخادم: ينتظر رابط المشروع والمفتاح العام",
+                    style=MaterialTheme.typography.bodySmall,
+                    color=MaterialTheme.colorScheme.error)
+            }
+            if(mode!="verify") {
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected=mode=="login",onClick={mode="login";status=""},label={Text("تسجيل الدخول")})
                     FilterChip(selected=mode=="register",onClick={mode="register";status=""},label={Text("إنشاء حساب")})
