@@ -23,5 +23,6 @@ The workflow runs backend tests, then deploys the Worker. It no longer reads or 
 
 - `GET /health` reports whether the Workers AI binding is available.
 - `POST /v1/chat` accepts JSON `{"message":"..."}` and returns `{"reply":"...","model":"..."}`.
+- `POST /v1/vision` accepts a base64 data URI in `image` (JPEG/PNG/WebP, maximum about 4 MB after compression) and an optional `prompt`; it uses `@cf/meta/llama-3.2-11b-vision-instruct` to analyze one still image. The first use requires accepting Meta's license/acceptable-use policy for that model in the Cloudflare account. This model has separate usage pricing; do not assume that text-model free allocation covers vision requests. Check the Cloudflare dashboard/pricing before enabling repeated or scheduled analysis.
 
 The public endpoint has a basic per-IP cooldown and request-size limits. Configure a Cloudflare edge rate-limiting rule before broad public distribution. The daily free AI allocation is shared by the Cloudflare account and can be exhausted by aggregate usage.
