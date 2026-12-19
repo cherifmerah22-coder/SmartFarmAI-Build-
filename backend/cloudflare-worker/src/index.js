@@ -3,6 +3,7 @@ import { constantTimeEqual } from "./security.js";
 // Best-effort per-isolate throttle; add a Cloudflare edge rate-limit rule for production.
 const recentPublicRequests = new Map();
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -24,7 +25,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "SmartFarmAI Cloud AI", provider: "Cloudflare Workers AI", configured: Boolean(env.AI) });
     }
-    if (request.method !== "POST" || url.pathname !== "/v1/chat") return json({ error: "Not found" }, 404);
+    if (request.method !== "POST" || !["/v1/chat", "/v1/vision"].includes(url.pathname)) return json({ error: "Not found" }, 404);
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const now = Date.now();
@@ -36,15 +37,47 @@ export default {
     }
 
     const length = Number(request.headers.get("Content-Length") || 0);
-    if (length > 12000) return json({ error: "حجم السؤال أكبر من الحد المسموح." }, 413);
+    const isVision = url.pathname === "/v1/vision";
+    const maxBody = isVision ? 6_000_000 : 12_000;
+    if (length > maxBody) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413);
     let payload;
     try {
       const raw = await request.text();
-      if (raw.length > 12000) return json({ error: "حجم السؤال أكبر من الحد المسموح." }, 413);
+      if (raw.length > maxBody) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413);
       payload = JSON.parse(raw);
     } catch {
       return json({ error: "صيغة الطلب غير صالحة." }, 400);
     }
+    if (isVision) {
+      const image = typeof payload.image === "string" ? payload.image : "";
+      const prompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
+      if (!image || image.length > 5_600_000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) {
+        return json({ error: "الصورة غير صالحة أو أكبر من الحد المسموح (4 MB تقريباً). أرسل JPEG أو PNG أو WebP." }, 400);
+      }
+      if (prompt.length > 1200) return json({ error: "وصف المهمة أطول من الحد المسموح." }, 400);
+      if (!env.AI) return json({ error: "خدمة تحليل الصور السحابية غير مربوطة بالخادم." }, 503);
+      try {
+        const result = await env.AI.run(VISION_MODEL, {
+          messages: [
+            { role: "system", content: "أنت محلل صور زراعية ومراقبة لمزرعة SmartFarmAI. حلل فقط ما يظهر بوضوح في الصورة. لا تخترع أعراضاً أو تفاصيل ولا تعتبر الصورة وحدها تشخيصاً مؤكداً. اذكر: نوع المشهد والمنطقة إن أمكن، الملاحظات المرئية، المشكلة المحتملة، درجة الثقة (منخفضة/متوسطة/مرتفعة مع سببها)، ما لا يمكن تأكيده من الصورة، خطوات تحقق آمنة، والحل أو الإجراء المقترح. إذا لم تظهر مشكلة فقل لا توجد مشكلة واضحة في هذه الصورة ولا تدّعِ أن كل شيء سليم. للأشجار لا تحدد مرضاً أو مبيداً أو جرعة دون فحص. للخزان قدّر المستوى بصرياً فقط إذا ظهرت حدوده بوضوح. للدجاج والكلاب صف السلوك المرئي ولا تقدم تشخيصاً طبياً. للأمن صف الشخص/الحركة الظاهرة دون التعرف على الهوية. لا تصدر أوامر تشغيل مضخة أو صمامات أو رش. أجب بالعربية." },
+            { role: "user", content: (prompt || "حلل صورة كاميرا المزرعة واكتشف المشكلات الظاهرة واقترح خطوات التحقق والحل.") }
+          ],
+          image,
+          max_tokens: 1000
+        });
+        const reply = typeof result?.response === "string" ? result.response.trim()
+          : typeof result?.result === "string" ? result.result.trim()
+          : typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content.trim() : "";
+        if (!reply) return json({ error: "لم يرجع نموذج الرؤية نتيجة صالحة." }, 502);
+        return json({ reply, model: VISION_MODEL, provider: "Cloudflare Workers AI Vision" });
+      } catch (error) {
+        const detail = String(error?.message || error || "");
+        if (/agree|license|acceptable use/i.test(detail)) return json({ error: "يلزم قبول ترخيص Meta لنموذج الرؤية مرة واحدة في حساب Cloudflare قبل أول تحليل." }, 503);
+        if (/daily.*(allocation|limit)|free allocation|quota|exceeded.*limit/i.test(detail)) return json({ error: "تم استهلاك حصة الذكاء الاصطناعي المتاحة حالياً." }, 429);
+        return json({ error: "تعذر تحليل الصورة حالياً. تحقق من تفعيل نموذج الرؤية في Cloudflare ثم أعد المحاولة." }, 502);
+      }
+    }
+
     const message = typeof payload.message === "string" ? payload.message.trim() : "";
     if (!message || message.length > 8000) return json({ error: "اكتب سؤالاً صالحاً لا يتجاوز 8000 حرف." }, 400);
     if (!env.AI) return json({ error: "خدمة الذكاء الاصطناعي السحابية غير مربوطة بالخادم." }, 503);
