@@ -107,3 +107,32 @@ test("per-IP cooldown rejects a second immediate request from the same IP", asyn
   assert.equal((await send()).status, 200);
   assert.equal((await send()).status, 429);
 });
+
+test("vision endpoint validates image data before calling the vision model", async () => {
+  const invalid = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "https://example.com/photo.jpg" }),
+  }), envWithAI());
+  assert.equal(invalid.status, 400);
+});
+test("vision endpoint sends an image to the documented Cloudflare vision model", async () => {
+  let calledModel = "";
+  let calledInput;
+  const response = await worker.fetch(request("/v1/vision", {
+    method: "POST",
+    body: JSON.stringify({ image: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }),
+  }), envWithAI(async (model, input) => {
+    calledModel = model; calledInput = input;
+    return { response: "تظهر شجرة تفاح؛ توجد بقع محتملة على بعض الأوراق. يلزم فحص أقرب." };
+  }));
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(calledModel, "@cf/meta/llama-3.2-11b-vision-instruct");
+  assert.equal(calledInput.image, "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+  assert.match(body.reply, /شجرة تفاح/);
+});
+test("vision endpoint rejects oversized image payloads", async () => {
+  const response = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64," + "A".repeat(5_600_001) }),
+  }), envWithAI());
+  assert.equal(response.status, 413);
+});
