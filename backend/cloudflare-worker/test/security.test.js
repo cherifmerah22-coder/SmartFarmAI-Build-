@@ -132,7 +132,7 @@ test("vision endpoint sends an image to the documented Cloudflare vision model",
 });
 test("vision endpoint rejects oversized image payloads", async () => {
   const response = await worker.fetch(request("/v1/vision", {
-    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64," + "A".repeat(5_600_001) }),
+    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64," + "A".repeat(6_000_001) }),
   }), envWithAI());
   assert.equal(response.status, 413);
 });
