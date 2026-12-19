@@ -86,6 +86,9 @@ private fun CameraModuleScreen(modifier: Modifier = Modifier) {
         Button(onClick = { picker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text(if (busy) "جارٍ تحليل الصورة…" else "اختيار صورة كاميرا وتحليلها")
         }
+        OutlinedButton(onClick = {
+            context.startActivity(android.content.Intent(context, CameraConfigActivity::class.java))
+        }, modifier = Modifier.fillMaxWidth()) { Text("إضافة أو إعداد كاميرا") }
         Text(status, style = MaterialTheme.typography.bodySmall)
         if (busy) CircularProgressIndicator()
         if (result.isNotBlank()) Card(Modifier.fillMaxWidth()) {
