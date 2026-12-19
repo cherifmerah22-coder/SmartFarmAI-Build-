@@ -10,6 +10,10 @@ on:
       - 'ci/apply_remaining_features.py'
       - 'ci/apply_modern_dashboard.py'
       - 'ci/verify_remaining_features.py'
+      - 'ci/apply_camera_image_analysis.py'
+      - 'ci/verify_camera_image_analysis.py'
+      - 'backend/cloudflare-worker/src/index.js'
+      - 'backend/cloudflare-worker/test/security.test.js'
       - 'SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt'
 
 permissions:
@@ -80,6 +84,7 @@ jobs:
           python3 ci/apply_remaining_features.py
           python3 ci/apply_modern_dashboard.py
           python3 ci/apply_farm_analysis.py
+          python3 ci/apply_camera_image_analysis.py
           python3 ci/apply_account_auth.py
           python3 ci/style_account_screen.py
           # Keep camera enrollment encrypted and inactive until a real stream is verified on the device.
@@ -93,6 +98,7 @@ jobs:
           fi
           python3 ci/verify_remaining_features.py
           python3 ci/verify_farm_analysis.py
+          python3 ci/verify_camera_image_analysis.py
           python3 - <<'PY'
           from pathlib import Path
           import re
