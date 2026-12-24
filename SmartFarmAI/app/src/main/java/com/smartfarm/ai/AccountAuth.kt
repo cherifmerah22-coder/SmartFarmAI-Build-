@@ -174,9 +174,12 @@ fun AccountScreen(modifier:Modifier=Modifier) {
                     color=MaterialTheme.colorScheme.secondary)
                 Text("مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد",
                     style=MaterialTheme.typography.bodySmall)
-                Text("إعداد الخادم: ينتظر رابط المشروع والمفتاح العام",
+                Text(
+                    if (SupabaseEmailAuth.configured) "خدمة الحسابات مهيأة؛ يمكنك تسجيل الدخول بالبريد."
+                    else "خدمة الحسابات غير مهيأة بعد؛ يلزم إعداد رابط Supabase والمفتاح العام.",
                     style=MaterialTheme.typography.bodySmall,
-                    color=MaterialTheme.colorScheme.error)
+                    color=if(SupabaseEmailAuth.configured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
             }
             if(mode!="verify") {
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
