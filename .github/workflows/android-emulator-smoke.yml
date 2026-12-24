@@ -290,7 +290,7 @@ jobs:
           joined="\n".join(x for x in labels if x)
           required=["مرحباً بك","الدخول اختياري","مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد"]
           missing=[x for x in required if x not in joined]
-          backend_disclosed=any(x in joined for x in ("لم يُضبط خادم Supabase بعد","إعداد الخادم: ينتظر رابط المشروع والمفتاح العام"))
+          backend_disclosed=any(x in joined for x in ("لم يُضبط خادم Supabase بعد","إعداد الخادم: ينتظر رابط المشروع والمفتاح العام","خدمة الحسابات غير مهيأة بعد؛ يلزم إعداد رابط Supabase والمفتاح العام."))
           if not backend_disclosed:
               missing.append("إفصاح إعداد خادم Supabase")
           if missing:
