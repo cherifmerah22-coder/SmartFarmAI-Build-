@@ -6,7 +6,7 @@ This Cloudflare Worker uses Cloudflare Workers AI through the `AI` binding. It d
 
 Cloudflare Workers AI currently includes a free daily allocation of 10,000 Neurons on the Workers Free plan. The allowance resets daily at 00:00 UTC. Requests stop after the free daily allocation is consumed; the Worker does not intentionally switch to a paid provider or paid API. Check Cloudflare's current pricing and model restrictions before relying on the service.
 
-The configured model is `@cf/meta/llama-3.2-3b-instruct`.
+The configured text model is `@cf/google/gemma-4-26b-a4b-it`. The previous `@cf/meta/llama-3.2-3b-instruct` model was deprecated by Cloudflare on November 20, 2026 and no longer returns responses.
 
 ## Deploy
 
