@@ -128,7 +128,10 @@ test("vision endpoint sends an image to the documented Cloudflare vision model",
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(calledModel, "@cf/meta/llama-3.2-11b-vision-instruct");
-  assert.equal(calledInput.image, "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+  assert.equal(calledInput.messages.at(-1).content[0].type, "text");
+  assert.equal(calledInput.messages.at(-1).content[1].type, "image_url");
+  assert.equal(calledInput.messages.at(-1).content[1].image_url.url, "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+  assert.equal("image" in calledInput, false);
   assert.match(body.reply, /شجرة تفاح/);
 });
 test("vision endpoint rejects oversized image payloads", async () => {
