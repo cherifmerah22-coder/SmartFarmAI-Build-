@@ -151,7 +151,7 @@ private fun ModernFarmDashboard(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardTile("📷", "الكاميرات وتحليل الصور", "ربط الكاميرات أو اختيار صورة للتحليل", paleGreen, 15, onNavigate, Modifier.weight(1f))
-            DashboardTile("📒", "عمليات المزرعة", "العمليات والملاحظات", paleBlue, 17, onNavigate, Modifier.weight(1f))
+            DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleBlue, 17, onNavigate, Modifier.weight(1f))
         }
         Text("البيانات غير المقاسة لا تُعرض كأنها قياسات فعلية.",
             style = MaterialTheme.typography.bodySmall,
