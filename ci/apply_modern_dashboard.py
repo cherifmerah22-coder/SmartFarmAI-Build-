@@ -203,6 +203,7 @@ private fun DashboardTile(
 }
 '''
 
+# Build trigger: keep the validated dashboard and smoke-test assertion in sync.
 # Preserve the launcher icon already present in the approved source archive.
 # The dashboard redesign must never replace the user's separately approved app icon.
 
