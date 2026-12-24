@@ -154,6 +154,10 @@ private fun ModernFarmDashboard(
             DashboardTile("📷", "الكاميرات", "إعدادات وربط الكاميرات", paleGreen, 15, onNavigate, Modifier.weight(1f))
             DashboardTile("📒", "سجل المزرعة", "العمليات والملاحظات", paleBlue, 17, onNavigate, Modifier.weight(1f))
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardTile("🔎", "تحليل الصور والتنبيهات", "تحليل المشكلات المرئية", paleBlue, 12, onNavigate, Modifier.weight(1f))
+            DashboardTile("🔐", "الحساب وصلاحيات الدخول", "تسجيل الدخول وإعدادات الحساب", paleGreen, 18, onNavigate, Modifier.weight(1f))
+        }
         Text("البيانات غير المقاسة لا تُعرض كأنها قياسات فعلية.",
             style = MaterialTheme.typography.bodySmall,
             color = androidx.compose.ui.graphics.Color(0xFFB8D8C5))
