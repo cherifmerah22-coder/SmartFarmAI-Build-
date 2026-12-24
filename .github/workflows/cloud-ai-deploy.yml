@@ -2,6 +2,12 @@ name: Deploy SmartFarmAI Cloud AI
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "backend/cloudflare-worker/**"
+      - "ci/verify_cloud_ai.py"
+      - ".github/workflows/cloud-ai-deploy.yml"
 
 permissions:
   contents: read
