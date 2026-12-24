@@ -11,7 +11,7 @@ wrangler = (base / "wrangler.toml.example").read_text(encoding="utf-8")
 
 checks = {
     "Cloudflare Workers AI binding is used": "env.AI.run(MODEL" in index,
-    "free text model is configured": '"@cf/meta/llama-3.2-3b-instruct"' in index,
+    "free text model is configured": '"@cf/google/gemma-4-26b-a4b-it"' in index,
     "chat and vision routes are implemented": '"/v1/chat", "/v1/vision"' in index,
     "health route reports binding availability": 'url.pathname === "/health"' in index and "Boolean(env.AI)" in index,
     "request payloads are bounded": "raw.length > maxBody" in index and "message.length > 8000" in index and "image.length > 5_600_000" in index,
