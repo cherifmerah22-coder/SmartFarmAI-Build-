@@ -311,14 +311,20 @@ jobs:
           python3 - <<'PY'
           import re, subprocess, time, xml.etree.ElementTree as ET
           found = None
-          root = None
           for attempt in range(30):
               subprocess.run(["adb","shell","uiautomator","dump","/sdcard/smartfarmai-account-tile.xml"],check=True,stdout=subprocess.DEVNULL)
               subprocess.run(["adb","pull","/sdcard/smartfarmai-account-tile.xml","evidence/smartfarmai-account-tile.xml"],check=True,stdout=subprocess.DEVNULL)
               root=ET.parse("evidence/smartfarmai-account-tile.xml").getroot()
               target=next((n for n in root.iter("node") if "الحساب والمزامنة" in (n.attrib.get("text","")+" "+n.attrib.get("content-desc",""))),None)
               if target is not None:
-                  m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",target.attrib.get("bounds",""))
+                  parents={child:parent for parent in root.iter() for child in parent}
+                  clickable=target
+                  while clickable is not None and clickable.attrib.get("clickable")!="true":
+                      clickable=parents.get(clickable)
+                  if clickable is None: clickable=target
+                  m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",clickable.attrib.get("bounds",""))
+                  print("ACCOUNT_TILE_NODE",target.attrib)
+                  print("ACCOUNT_TILE_CLICK_NODE",clickable.attrib)
                   if m:
                       x1,y1,x2,y2=map(int,m.groups())
                       found=((x1+x2)//2,(y1+y2)//2)
@@ -326,10 +332,23 @@ jobs:
               subprocess.run(["adb","shell","input","swipe","520","1500","520","430","600"],check=True)
               time.sleep(1)
           if found is None:
-              raise SystemExit("Account and sync dashboard tile not found")
-          subprocess.run(["adb","shell","input","tap",str(found[0]),str(found[1])],check=True)
+              raise SystemExit("Account and sync dashboard tile not found or has no bounds")
+          print("ACCOUNT_TILE_TAP",found)
+          opened=False
+          for attempt in range(6):
+              subprocess.run(["adb","shell","input","tap",str(found[0]),str(found[1])],check=True)
+              time.sleep(1)
+              subprocess.run(["adb","shell","uiautomator","dump","/sdcard/smartfarmai-account-check.xml"],check=True,stdout=subprocess.DEVNULL)
+              subprocess.run(["adb","pull","/sdcard/smartfarmai-account-check.xml","evidence/smartfarmai-account-check.xml"],check=True,stdout=subprocess.DEVNULL)
+              check=ET.parse("evidence/smartfarmai-account-check.xml").getroot()
+              labels=[n.attrib.get("text","") for n in check.iter("node")]
+              if any("مرحباً بك" in x or "تحقق من بريدك الإلكتروني" in x for x in labels):
+                  opened=True
+                  break
+          if not opened:
+              print("Account tap did not open AccountScreen; visible labels:",[n.attrib.get("text","") or n.attrib.get("content-desc","") for n in check.iter("node") if n.attrib.get("text") or n.attrib.get("content-desc")][:120])
+              raise SystemExit("Account dashboard tile did not navigate to AccountScreen")
           PY
-          sleep 3
           adb shell uiautomator dump /sdcard/smartfarmai-account.xml >/dev/null
           adb pull /sdcard/smartfarmai-account.xml evidence/smartfarmai-account.xml >/dev/null
           adb shell screencap -p /sdcard/smartfarmai-account.png
