@@ -2,7 +2,7 @@ import { constantTimeEqual } from "./security.js";
 
 // Best-effort per-isolate throttle; add a Cloudflare edge rate-limit rule for production.
 const recentPublicRequests = new Map();
-const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -91,7 +91,8 @@ export default {
           },
           { role: "user", content: message }
         ],
-        max_tokens: 900
+        max_tokens: 900,
+        chat_template_kwargs: { enable_thinking: false }
       });
       const reply = typeof result?.response === "string"
         ? result.response.trim()
