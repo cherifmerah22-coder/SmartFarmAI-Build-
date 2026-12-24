@@ -51,9 +51,10 @@ test("chat accepts a valid public request and returns Workers AI response", asyn
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.reply, "افحص الجذور والتربة قبل اتخاذ القرار.");
-  assert.equal(calledModel, "@cf/meta/llama-3.2-3b-instruct");
+  assert.equal(calledModel, "@cf/google/gemma-4-26b-a4b-it");
   assert.equal(calledInput.messages.at(-1).content, "ما أعراض تعفن الجذور؟");
   assert.equal(calledInput.max_tokens, 900);
+  assert.deepEqual(calledInput.chat_template_kwargs, { enable_thinking: false });
 });
 
 test("chat rejects malformed JSON and empty messages", async () => {
