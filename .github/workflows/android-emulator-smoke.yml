@@ -347,7 +347,11 @@ jobs:
                   break
           if not opened:
               print("Account tap did not open AccountScreen; visible labels:",[n.attrib.get("text","") or n.attrib.get("content-desc","") for n in check.iter("node") if n.attrib.get("text") or n.attrib.get("content-desc")][:120])
-              raise SystemExit("Account dashboard tile did not navigate to AccountScreen")
+              print("POST_TAP_ACTIVITY_DIAGNOSTICS")
+              subprocess.run(["adb","shell","dumpsys","activity","activities"],check=False)
+              print("POST_TAP_APP_LOGCAT")
+              subprocess.run(["adb","logcat","-d","-t","6000"],check=False)
+              raise SystemExit("Account dashboard tile did not navigate to AccountScreen; see post-tap activity and logcat diagnostics")
           PY
           adb shell uiautomator dump /sdcard/smartfarmai-account.xml >/dev/null
           adb pull /sdcard/smartfarmai-account.xml evidence/smartfarmai-account.xml >/dev/null
