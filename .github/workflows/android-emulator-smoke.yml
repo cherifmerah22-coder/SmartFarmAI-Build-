@@ -197,7 +197,9 @@ jobs:
                   m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",target.attrib.get("bounds",""))
                   if m:
                       x1,y1,x2,y2=map(int,m.groups())
-                      found=((x1+x2)//2,(y1+y2)//2)
+                      # The bottom of the dashboard can overlap Android's gesture/navigation area.
+                      # Tap near the upper part of the card, not its geometric center.
+                      found=((x1+x2)//2,min(y2-8,y1+max(16,min(32,(y2-y1)//3))))
                       break
               subprocess.run(["adb","shell","input","swipe","520","1500","520","430","600"],check=True)
               time.sleep(1)
