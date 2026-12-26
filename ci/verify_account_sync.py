@@ -141,3 +141,20 @@ for required in (
 if "service_role" in pull_source:
     raise SystemExit("Pull API must not require a service-role key")
 print("Authenticated paginated farm change pull RPC checks passed.")
+
+# The one-file Supabase setup bundle and Arabic deployment guide must stay aligned
+# with the individual migrations; this prevents users from applying stale SQL.
+bundle = root / "backend/supabase/SMARTFARMAI_SETUP.sql"
+guide = root / "docs/SUPABASE_SETUP_AR.md"
+if not bundle.is_file() or not guide.is_file():
+    raise SystemExit("Missing Supabase one-file setup bundle or Arabic setup guide")
+bundle_source = bundle.read_text()
+for migration in (m1, m2, mutation_sql, pull_sql):
+    if migration.read_text() not in bundle_source:
+        raise SystemExit(f"Supabase setup bundle is missing current migration: {migration.name}")
+guide_source = guide.read_text()
+for required in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "service_role", "المزامنة الفعلية", "لا تُرفع كلمات مرور الكاميرات"):
+    if required.lower() not in guide_source.lower():
+        raise SystemExit(f"Arabic Supabase setup guide missing security/setup note: {required}")
+print("Supabase one-file setup bundle and Arabic deployment guide checks passed.")
+
