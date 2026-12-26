@@ -16,6 +16,10 @@ on:
       - 'backend/cloudflare-worker/src/index.js'
       - 'backend/cloudflare-worker/test/security.test.js'
       - 'SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt'
+      - 'ci/verify_account_sync.py'
+      - 'backend/supabase/migrations/*.sql'
+      - 'backend/supabase/SMARTFARMAI_SETUP.sql'
+      - 'docs/SUPABASE_SETUP_AR.md'
 
 permissions:
   contents: write
