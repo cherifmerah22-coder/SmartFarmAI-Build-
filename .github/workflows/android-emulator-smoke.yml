@@ -329,13 +329,19 @@ jobs:
                   print("ACCOUNT_TILE_CLICK_NODE",clickable.attrib)
                   if m:
                       x1,y1,x2,y2=map(int,m.groups())
+                      # Keep the whole tap target clear of Android's bottom gesture area.
+                      # If the card is too low, scroll it upward and inspect its new bounds.
+                      if y2 > 1650:
+                          subprocess.run(["adb","shell","input","swipe","520","1500","520","430","600"],check=True)
+                          time.sleep(1)
+                          continue
                       found=((x1+x2)//2,(y1+y2)//2)
                       break
               subprocess.run(["adb","shell","input","swipe","520","1500","520","430","600"],check=True)
               time.sleep(1)
           if found is None:
-              raise SystemExit("Account and sync dashboard tile not found or has no bounds")
-          print("ACCOUNT_TILE_TAP",found)
+              raise SystemExit("Account and sync dashboard tile could not be positioned above Android's gesture area")
+          print("ACCOUNT_TILE_TAP_SAFE_AREA",found)
           opened=False
           for attempt in range(6):
               subprocess.run(["adb","shell","input","tap",str(found[0]),str(found[1])],check=True)
