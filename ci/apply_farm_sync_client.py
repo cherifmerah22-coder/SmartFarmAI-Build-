@@ -42,7 +42,7 @@ if "FarmSyncEngine.sync(" not in s:
     old = """            Text(status,style=MaterialTheme.typography.bodyMedium)
             Button(enabled=!busy,onClick={"""
     new = """            Text(status,style=MaterialTheme.typography.bodyMedium)
-            Button(enabled=!syncBusy,onClick={runFarmSync},modifier=Modifier.fillMaxWidth()) {
+            Button(enabled=!syncBusy,onClick={runFarmSync()},modifier=Modifier.fillMaxWidth()) {
                 Text(if(syncBusy) "جارٍ المزامنة…" else "مزامنة بيانات المزرعة الآن")
             }
             Text("تُحفظ التغييرات دون إنترنت؛ افتح هذه الشاشة أو اضغط المزامنة بعد عودة الاتصال.",style=MaterialTheme.typography.bodySmall)
