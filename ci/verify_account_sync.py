@@ -185,7 +185,7 @@ for required in (
 ):
     if required.lower() not in engine_source.lower():
         raise SystemExit(f"Missing Android sync safeguard/capability: {required}")
-if engine_source.index("pullChanges(db") > engine_source.index("pushPending(db"):
+if engine_source.rfind("val pulled = pullChanges") > engine_source.rfind("val pushed = pushPending"):
     raise SystemExit("Android sync must pull remote revisions before pushing queued local edits")
 if "FarmSyncEngine.sync(" not in patch_source or "مزامنة بيانات المزرعة الآن" not in patch_source:
     raise SystemExit("Account screen does not expose the sync action")
