@@ -17,6 +17,8 @@ on:
       - 'backend/cloudflare-worker/test/security.test.js'
       - 'SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt'
       - 'ci/verify_account_sync.py'
+      - 'ci/apply_farm_sync_client.py'
+      - 'ci/templates/FarmSyncEngine.kt'
       - 'backend/supabase/migrations/*.sql'
       - 'backend/supabase/SMARTFARMAI_SETUP.sql'
       - 'docs/SUPABASE_SETUP_AR.md'
@@ -173,6 +175,7 @@ jobs:
           print("App version fixed to 0.6.2 (code 15); Room schema upgraded 4→8 with data-preserving no-op migrations.")
           PY
           python3 ci/apply_room_sync.py
+          python3 ci/apply_farm_sync_client.py
 
       - name: Verify camera enrollment safety gates
         run: python3 ci/verify_camera_safety.py
