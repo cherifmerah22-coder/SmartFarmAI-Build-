@@ -370,16 +370,17 @@ jobs:
           root=ET.parse("evidence/smartfarmai-account.xml").getroot()
           labels=[n.attrib.get("text","") for n in root.iter("node")]
           joined="\n".join(x for x in labels if x)
-          required=["مرحباً بك","الدخول اختياري","تُتاح مزامنة بيانات المزرعة بعد تسجيل الدخول وإعداد الخادم"]
+          required=["مرحباً بك","الدخول اختياري","مزامنة بيانات المزرعة بين الأجهزة لم تُفعّل بعد"]
           missing=[x for x in required if x not in joined]
-          backend_disclosed=any(x in joined for x in ("لم يُضبط خادم Supabase بعد","إعداد الخادم: ينتظر رابط المشروع والمفتاح العام","خدمة الحسابات غير مهيأة بعد؛ يلزم إعداد رابط Supabase والمفتاح العام."))
-          if not backend_disclosed:
-              missing.append("إفصاح إعداد خادم Supabase")
+          configured="خدمة الحسابات مهيأة؛ يمكنك تسجيل الدخول بالبريد." in joined
+          unconfigured="خدمة الحسابات غير مهيأة بعد؛ يلزم إعداد رابط Supabase والمفتاح العام." in joined
+          if configured == unconfigured:
+              missing.append("حالة إعداد خدمة الحسابات يجب أن تكون معلنة بوضوح مرة واحدة")
           if missing:
               print("Account screen labels:",joined[:5000])
               raise SystemExit("Account readiness disclosures missing: "+", ".join(missing))
           print("SMARTFARMAI_ACCOUNT_SCREEN_UI_PASSED")
-          print("SMARTFARMAI_ACCOUNT_BACKEND_NOT_CONFIGURED_DISCLOSED")
+          print("SMARTFARMAI_ACCOUNT_BACKEND_CONFIGURED_DISCLOSED" if configured else "SMARTFARMAI_ACCOUNT_BACKEND_NOT_CONFIGURED_DISCLOSED")
           print("SMARTFARMAI_CROSS_DEVICE_SYNC_NOT_ENABLED_DISCLOSED")
           PY
           echo "SMARTFARMAI_SMOKE_TEST_PASSED"
