@@ -68,6 +68,13 @@ object FarmSyncEngine {
                     val exists = db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
                     if (exists) db.execSQL("INSERT INTO farm_sync_outbox(entityType,recordId,operation,mutationId,createdAt) SELECT '$table',CAST(id AS TEXT),'UPSERT',lower(hex(randomblob(4)))||'-'||lower(hex(randomblob(2)))||'-4'||substr(lower(hex(randomblob(2))),2)||'-a'||substr(lower(hex(randomblob(2))),2)||'-'||lower(hex(randomblob(6))),CAST(strftime('%s','now') AS INTEGER)*1000 FROM $table")
                 }
+                val treeTableExists = db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='trees'").use { it.moveToFirst() }
+                if (treeTableExists) {
+                    // FarmCatalog seeds the same deterministic tree IDs on every phone; don't upload untouched defaults as duplicate edits.
+                    db.delete("farm_sync_outbox",
+                        "entityType=? AND operation='UPSERT' AND recordId IN (SELECT CAST(id AS TEXT) FROM trees WHERE status=? AND notes='')",
+                        arrayOf("trees", "غير مفحوصة"))
+                }
                 val marker = ContentValues().apply { put("key", "bootstrap_complete"); put("value", "1") }
                 db.insert(META_TABLE, SQLiteDatabase.CONFLICT_REPLACE, marker)
                 db.setTransactionSuccessful()
@@ -88,6 +95,15 @@ object FarmSyncEngine {
         }
         putMeta(db, "owner_user_id", userId)
         putMeta(db, "farm_id", farmId)
+    }
+
+    private fun bindLocalAccount(context: Context, email: String) {
+        val prefs = context.getSharedPreferences("smartfarmai_farm_sync", Context.MODE_PRIVATE)
+        val previous = prefs.getString("owner_email", null)
+        if (previous != null && !previous.equals(email, ignoreCase = true)) {
+            throw IllegalStateException("هذا الهاتف مرتبط بحساب آخر؛ أوقفنا المزامنة لمنع خلط بيانات حسابين مختلفين.")
+        }
+        if (previous == null) prefs.edit().putString("owner_email", email.trim().lowercase()).apply()
     }
 
     private fun deviceId(context: Context): String {
@@ -292,6 +308,7 @@ object FarmSyncEngine {
     suspend fun sync(context: Context, database: FarmDatabase, original: SmartFarmSession): Pair<SmartFarmSession, FarmSyncResult> =
         withContext(Dispatchers.IO) {
             check(SupabaseEmailAuth.configured) { "إعداد Supabase غير مكتمل؛ أضف رابط المشروع والمفتاح العام." }
+            bindLocalAccount(context, original.email)
             val session = if (original.expiresAt <= System.currentTimeMillis() + 60000L)
                 SupabaseEmailAuth.refresh(original) else original
             val user = JSONObject(request("/auth/v1/user", "GET", session.accessToken))
