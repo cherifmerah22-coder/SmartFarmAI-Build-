@@ -61,7 +61,7 @@ object FarmSyncEngine {
         db.execSQL("CREATE TABLE IF NOT EXISTS $STATE_TABLE (entityType TEXT NOT NULL, localRecordId TEXT NOT NULL, remoteRecordId TEXT NOT NULL, remoteRevision INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(entityType, localRecordId), UNIQUE(remoteRecordId))")
         val done = db.query("SELECT value FROM $META_TABLE WHERE key='bootstrap_complete'").use { it.moveToFirst() }
         if (!done) {
-            val tables = allowedTables.toList()
+            val tables = allowedTables.filter { it != "trees" } // Deterministic tree catalog is pulled; edited trees are queued by Room triggers.
             db.beginTransaction()
             try {
                 tables.forEach { table ->
@@ -219,10 +219,27 @@ object FarmSyncEngine {
                 db.beginTransaction()
                 try {
                     val maxOutbox = db.query("SELECT COALESCE(MAX(id),0) FROM farm_sync_outbox").use { if (it.moveToFirst()) it.getLong(0) else 0L }
-                    val mapped = db.query("SELECT localRecordId FROM $STATE_TABLE WHERE remoteRecordId=?", arrayOf(remoteId)).use {
-                        if (it.moveToFirst()) it.getString(0) else null
+                    val mappedState = db.query("SELECT localRecordId,remoteRevision FROM $STATE_TABLE WHERE remoteRecordId=?", arrayOf(remoteId)).use {
+                        if (it.moveToFirst()) it.getString(0) to it.getLong(1) else null
                     }
-                    var localId = mapped ?: if (table == "trees") payload.optString("_local_key").takeIf { it.isNotBlank() } else null
+                    var localId = mappedState?.first ?: if (table == "trees") payload.optString("_local_key").takeIf { it.isNotBlank() } else null
+                    val localPending = localId != null && db.query(
+                        "SELECT 1 FROM farm_sync_outbox WHERE entityType=? AND recordId=? LIMIT 1", arrayOf(table, localId)
+                    ).use { it.moveToFirst() }
+                    if (localPending) {
+                        val knownRevision = mappedState?.second ?: 0L
+                        if (knownRevision != revision) {
+                            throw IllegalStateException("SYNC_CONFLICT: يوجد تعديل محلي متعارض مع تغيير أحدث من جهاز آخر في سجل " + table + ". احتفظنا بالتعديل المحلي ولم نستبدله.")
+                        }
+                        saveState(db, table, localId!!, remoteId, revision)
+                        cursorTime = item.getString("updated_at")
+                        cursorId = remoteId
+                        putMeta(db, "cursor_updated_at", cursorTime!!)
+                        putMeta(db, "cursor_record_id", cursorId)
+                        db.setTransactionSuccessful()
+                        pulled++
+                        continue
+                    }
                     if (deleted) {
                         if (localId != null) db.delete(table, "id=?", arrayOf(localId))
                     } else {
@@ -269,8 +286,8 @@ object FarmSyncEngine {
             registerDevice(session.accessToken, farmId, userId, device)
             val db = database.openHelper.writableDatabase
             ensureLocalTables(db)
-            val pushed = pushPending(db, session.accessToken, farmId, device)
             val pulled = pullChanges(db, session.accessToken, farmId)
+            val pushed = pushPending(db, session.accessToken, farmId, device)
             val pending = db.query("SELECT COUNT(*) FROM farm_sync_outbox").use { if (it.moveToFirst()) it.getInt(0) else 0 }
             session to FarmSyncResult(pushed, pulled, pending, farmId)
         }
