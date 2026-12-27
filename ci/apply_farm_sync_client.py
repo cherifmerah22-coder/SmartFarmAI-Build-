@@ -45,7 +45,7 @@ if "FarmSyncEngine.sync(" not in s:
             Button(enabled=!syncBusy,onClick={runFarmSync},modifier=Modifier.fillMaxWidth()) {
                 Text(if(syncBusy) "جارٍ المزامنة…" else "مزامنة بيانات المزرعة الآن")
             }
-            Text("تُحفظ التغييرات دون إنترنت وتُرسل عند عودة الاتصال أو عند فتح هذه الشاشة.",style=MaterialTheme.typography.bodySmall)
+            Text("تُحفظ التغييرات دون إنترنت؛ افتح هذه الشاشة أو اضغط المزامنة بعد عودة الاتصال.",style=MaterialTheme.typography.bodySmall)
             Button(enabled=!busy,onClick={"""
     if old not in s:
         raise SystemExit("Could not locate signed-in account action area")
