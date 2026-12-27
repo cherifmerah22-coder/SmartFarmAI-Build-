@@ -158,3 +158,39 @@ for required in ("SUPABASE_URL", "SUPABASE_ANON_KEY", "service_role", "المز�
         raise SystemExit(f"Arabic Supabase setup guide missing security/setup note: {required}")
 print("Supabase one-file setup bundle and Arabic deployment guide checks passed.")
 
+
+# Android sync client must be applied to the recovered source before compilation.
+sync_engine = root / "SmartFarmAI/app/src/main/java/com/smartfarm/ai/FarmSyncEngine.kt"
+sync_template = root / "ci/templates/FarmSyncEngine.kt"
+sync_patch = root / "ci/apply_farm_sync_client.py"
+for path in (sync_engine, sync_template, sync_patch):
+    if not path.is_file() or path.stat().st_size < 500:
+        raise SystemExit(f"Missing Android farm sync implementation file: {path}")
+engine_source = sync_engine.read_text()
+patch_source = sync_patch.read_text()
+for required in (
+    "create_farm_workspace",
+    "farm_members?select=farm_id",
+    "farm_devices?on_conflict=",
+    "apply_farm_mutation",
+    "get_farm_changes",
+    "farm_sync_outbox",
+    "farm_sync_state",
+    "remoteRevision",
+    "bootstrap_complete",
+    "SYNC_CONFLICT",
+    "photoUri",
+    "trees:",
+    "requested_limit",
+):
+    if required.lower() not in engine_source.lower():
+        raise SystemExit(f"Missing Android sync safeguard/capability: {required}")
+if engine_source.index("pullChanges(db") > engine_source.index("pushPending(db"):
+    raise SystemExit("Android sync must pull remote revisions before pushing queued local edits")
+if "FarmSyncEngine.sync(" not in patch_source or "مزامنة بيانات المزرعة الآن" not in patch_source:
+    raise SystemExit("Account screen does not expose the sync action")
+if "service_role" in engine_source.lower():
+    raise SystemExit("Service-role key must never be shipped in the Android sync client")
+if "FarmSyncEngine.kt" not in patch_source:
+    raise SystemExit("Sync installer does not install the Android sync engine")
+print("Android offline-first sync client, per-device record IDs, revision conflicts, and account action checks passed.")
