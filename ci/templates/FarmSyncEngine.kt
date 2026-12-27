@@ -75,6 +75,21 @@ object FarmSyncEngine {
         }
     }
 
+    private fun metaValue(db: SupportSQLiteDatabase, key: String): String? =
+        db.query("SELECT value FROM $META_TABLE WHERE key=?", arrayOf(key)).use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+
+    private fun bindLocalDatabase(db: SupportSQLiteDatabase, userId: String, farmId: String) {
+        val previousUser = metaValue(db, "owner_user_id")
+        val previousFarm = metaValue(db, "farm_id")
+        if ((previousUser != null && previousUser != userId) || (previousFarm != null && previousFarm != farmId)) {
+            throw IllegalStateException("قاعدة بيانات هذا الهاتف مرتبطة بحساب مزرعة آخر؛ أوقفنا المزامنة لحماية بيانات الحسابين.")
+        }
+        putMeta(db, "owner_user_id", userId)
+        putMeta(db, "farm_id", farmId)
+    }
+
     private fun deviceId(context: Context): String {
         val prefs = context.getSharedPreferences("smartfarmai_farm_sync", Context.MODE_PRIVATE)
         return prefs.getString("device_id", null) ?: UUID.randomUUID().toString().also {
@@ -286,6 +301,7 @@ object FarmSyncEngine {
             registerDevice(session.accessToken, farmId, userId, device)
             val db = database.openHelper.writableDatabase
             ensureLocalTables(db)
+            bindLocalDatabase(db, userId, farmId)
             val pulled = pullChanges(db, session.accessToken, farmId)
             val pushed = pushPending(db, session.accessToken, farmId, device)
             val pending = db.query("SELECT COUNT(*) FROM farm_sync_outbox").use { if (it.moveToFirst()) it.getInt(0) else 0 }
