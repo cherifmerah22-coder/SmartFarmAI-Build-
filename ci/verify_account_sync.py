@@ -178,6 +178,8 @@ for required in (
     "farm_sync_state",
     "remoteRevision",
     "bootstrap_complete",
+    "bindLocalDatabase",
+    "owner_user_id",
     "SYNC_CONFLICT",
     "photoUri",
     "trees:",
