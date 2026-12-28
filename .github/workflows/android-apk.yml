@@ -260,8 +260,18 @@ jobs:
             echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
           } >> "$GITHUB_ENV"
 
-      - name: Check Gradle configuration
-        run: gradle --no-daemon --stacktrace -p SmartFarmAI help
+      - name: Check Gradle configuration (bounded with diagnostics)
+        shell: bash
+        run: |
+          set -uo pipefail
+          echo "Checking Gradle project configuration with a 15-minute limit."
+          timeout --signal=TERM --kill-after=30s 15m gradle --no-daemon --stacktrace --info -p SmartFarmAI help 2>&1 | tee gradle-configuration.log
+          result=${PIPESTATUS[0]}
+          echo "GRADLE_CONFIGURATION_EXIT_CODE=$result" | tee -a gradle-configuration.log
+          if [ "$result" -eq 124 ] || [ "$result" -eq 137 ]; then
+            echo "Gradle configuration exceeded the 15-minute limit; inspect gradle-configuration.log." >&2
+          fi
+          exit "$result"
 
       - name: Run unit tests (required)
         run: gradle --no-daemon --stacktrace -p SmartFarmAI :app:testDebugUnitTest
