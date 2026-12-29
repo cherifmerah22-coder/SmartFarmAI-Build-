@@ -140,3 +140,38 @@ test("vision endpoint rejects oversized image payloads", async () => {
   }), envWithAI());
   assert.equal(response.status, 413);
 });
+
+test("vision endpoint clearly reports missing Workers AI binding", async () => {
+  const response = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }),
+  }), {});
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /غير مربوطة/);
+});
+
+test("vision endpoint explains that Meta license acceptance is required", async () => {
+  const response = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }),
+  }), envWithAI(async () => { throw new Error("You must agree to the license and acceptable use policy"); }));
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).error, /قبول ترخيص Meta/);
+});
+
+test("vision endpoint maps model quota exhaustion to a retryable limit response", async () => {
+  const response = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" }),
+  }), envWithAI(async () => { throw new Error("daily free allocation exceeded limit"); }));
+  assert.equal(response.status, 429);
+  assert.match((await response.json()).error, /الحصة/);
+});
+
+test("vision endpoint rejects unsupported image MIME types and malformed base64", async () => {
+  const unsupported = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "data:image/gif;base64,R0lGODlh" }),
+  }), envWithAI());
+  assert.equal(unsupported.status, 400);
+  const malformed = await worker.fetch(request("/v1/vision", {
+    method: "POST", body: JSON.stringify({ image: "data:image/jpeg;base64,not base64!" }),
+  }), envWithAI());
+  assert.equal(malformed.status, 400);
+});
