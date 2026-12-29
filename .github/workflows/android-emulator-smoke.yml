@@ -379,11 +379,8 @@ jobs:
           print("SMARTFARMAI_CROSS_DEVICE_SYNC_NOT_ENABLED_DISCLOSED")
           PY
           echo "SMARTFARMAI_SMOKE_TEST_PASSED"
-          adb shell 'pidof screenrecord >/dev/null 2>&1 && kill -2 $(pidof screenrecord) || true'
-          sleep 2
-          adb pull /sdcard/smartfarmai-demo.mp4 evidence/smartfarmai-demo.mp4
-          test -s evidence/smartfarmai-demo.mp4
-          file evidence/smartfarmai-demo.mp4 | tee evidence/video-info.txt
+          # UI screenshots and hierarchy dumps are the smoke-test evidence.
+          # Do not require optional screen recording or device storage permissions.
 
       - name: Publish emulator evidence to the matching GitHub Release
         if: always()
