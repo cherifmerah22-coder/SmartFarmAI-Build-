@@ -144,9 +144,6 @@ jobs:
           set -Eeuo pipefail
           capture() {
             rc=$?
-            adb shell 'pidof screenrecord >/dev/null 2>&1 && kill -2 $(pidof screenrecord) || true' >/dev/null 2>&1 || true
-            sleep 2
-            adb pull /sdcard/smartfarmai-demo.mp4 evidence/smartfarmai-demo.mp4 >/dev/null 2>&1 || true
             adb logcat -d -t 20000 > evidence/emulator-logcat.txt 2>&1 || true
             if [ ! -s evidence/smartfarmai-home.png ]; then
               adb shell screencap -p /sdcard/smartfarmai-home.png >/dev/null 2>&1 &&
@@ -156,9 +153,7 @@ jobs:
           }
           trap capture EXIT
           adb install -r SmartFarmAI-0.6.2.apk
-          adb shell 'screenrecord --time-limit 150 --bit-rate 4000000 /sdcard/smartfarmai-demo.mp4 >/sdcard/screenrecord.log 2>&1 &' 
-          sleep 2
-          adb shell monkey -p com.smartfarm.ai 1
+          # Screenshots and UI hierarchy dumps are the durable emulator evidence; video recording is optional.\n          adb shell monkey -p com.smartfarm.ai 1
           sleep 45
           adb shell pidof com.smartfarm.ai
           adb logcat -d -t 20000 > evidence/emulator-logcat.txt
