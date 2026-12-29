@@ -115,7 +115,7 @@ test("vision endpoint validates image data before calling the vision model", asy
   }), envWithAI());
   assert.equal(invalid.status, 400);
 });
-test("vision endpoint sends an image to the documented Cloudflare vision model", async () => {
+test("vision endpoint sends the image in the documented top-level Workers AI field", async () => {
   let calledModel = "";
   let calledInput;
   const response = await worker.fetch(request("/v1/vision", {
@@ -128,10 +128,9 @@ test("vision endpoint sends an image to the documented Cloudflare vision model",
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(calledModel, "@cf/meta/llama-3.2-11b-vision-instruct");
-  assert.equal(calledInput.messages.at(-1).content[0].type, "text");
-  assert.equal(calledInput.messages.at(-1).content[1].type, "image_url");
-  assert.equal(calledInput.messages.at(-1).content[1].image_url.url, "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
-  assert.equal("image" in calledInput, false);
+  assert.equal(calledInput.messages.at(-1).content, "حلل صورة كاميرا المزرعة واكتشف المشكلات الظاهرة واقترح خطوات التحقق والحل.");
+  assert.equal(calledInput.image, "data:image/jpeg;base64,/9j/4AAQSkZJRg==");
+  assert.equal(calledInput.max_tokens, 1000);
   assert.match(body.reply, /شجرة تفاح/);
 });
 test("vision endpoint rejects oversized image payloads", async () => {
