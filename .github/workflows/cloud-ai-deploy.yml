@@ -70,3 +70,16 @@ jobs:
               raise SystemExit("Live Cloudflare Workers AI returned no reply.")
           print("Live chat test passed; non-empty reply received.")
           PY
+          vision_response="$(curl --silent --show-error -o vision-invalid.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -d '{"image":"data:image/gif;base64,R0lGODlh"}' \
+            "$WORKER_URL/v1/vision")"
+          test "$vision_response" = "400" || { cat vision-invalid.json; echo "Live vision validation returned HTTP $vision_response, expected 400."; exit 1; }
+          python3 - <<'PY'
+          import json
+          with open("vision-invalid.json", encoding="utf-8") as f:
+              data = json.load(f)
+          if not data.get("error"):
+              raise SystemExit("Live vision endpoint did not return a validation error.")
+          print("Live vision route test passed; unsupported image was rejected before model execution.")
+          PY
