@@ -71,6 +71,16 @@ object FarmSyncScheduler {
 '''
 worker.write_text(worker_source, encoding="utf-8")
 
+gradle = Path("SmartFarmAI/app/build.gradle.kts")
+if not gradle.is_file():
+    raise SystemExit("Android app Gradle file is missing")
+g = gradle.read_text(encoding="utf-8")
+if "androidx.work:work-runtime-ktx:" not in g:
+    if "dependencies {" not in g:
+        raise SystemExit("Could not locate Android dependencies block")
+    g = g.replace("dependencies {", 'dependencies {\n    implementation("androidx.work:work-runtime-ktx:2.10.0")', 1)
+    gradle.write_text(g, encoding="utf-8")
+
 s = account.read_text(encoding="utf-8")
 if "import androidx.work.WorkManager" not in s:
     s = s.replace("import androidx.compose.runtime.LaunchedEffect", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.work.WorkManager", 1)
