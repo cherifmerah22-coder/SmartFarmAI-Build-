@@ -209,6 +209,9 @@ if not worker.is_file():
     raise SystemExit("Missing periodic farm sync worker")
 worker_source = worker.read_text()
 account_source = account.read_text()
+gradle_source = (root / "SmartFarmAI/app/build.gradle.kts").read_text()
+if "androidx.work:work-runtime-ktx:" not in gradle_source:
+    raise SystemExit("WorkManager runtime dependency is missing")
 for required in (
     "CoroutineWorker",
     "NetworkType.CONNECTED",
