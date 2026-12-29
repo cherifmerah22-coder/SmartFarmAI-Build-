@@ -18,6 +18,7 @@ on:
       - 'SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt'
       - 'ci/verify_account_sync.py'
       - 'ci/apply_farm_sync_client.py'
+      - 'ci/apply_periodic_sync.py'
       - 'ci/templates/FarmSyncEngine.kt'
       - 'backend/supabase/migrations/*.sql'
       - 'backend/supabase/SMARTFARMAI_SETUP.sql'
@@ -176,6 +177,7 @@ jobs:
           PY
           python3 ci/apply_room_sync.py
           python3 ci/apply_farm_sync_client.py
+          python3 ci/apply_periodic_sync.py
 
       - name: Verify camera enrollment safety gates
         run: python3 ci/verify_camera_safety.py
