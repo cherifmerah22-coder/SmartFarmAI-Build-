@@ -200,3 +200,29 @@ if "service_role" in engine_source.lower():
 if "FarmSyncEngine.kt" not in patch_source:
     raise SystemExit("Sync installer does not install the Android sync engine")
 print("Android offline-first sync client, per-device record IDs, revision conflicts, and account action checks passed.")
+
+
+# Periodic sync must wait for network, reuse encrypted sessions, and stop after logout.
+worker = root / "SmartFarmAI/app/src/main/java/com/smartfarm/ai/FarmPeriodicSyncWorker.kt"
+account = root / "SmartFarmAI/app/src/main/java/com/smartfarm/ai/AccountAuth.kt"
+if not worker.is_file():
+    raise SystemExit("Missing periodic farm sync worker")
+worker_source = worker.read_text()
+account_source = account.read_text()
+for required in (
+    "CoroutineWorker",
+    "NetworkType.CONNECTED",
+    "PeriodicWorkRequestBuilder<FarmPeriodicSyncWorker>(15, TimeUnit.MINUTES)",
+    "SecureSessionStore.load(applicationContext)",
+    "FarmSyncEngine.sync(",
+    "Result.retry()",
+    "enqueueUniquePeriodicWork",
+    "ExistingPeriodicWorkPolicy.KEEP",
+):
+    if required not in worker_source:
+        raise SystemExit(f"Periodic sync worker missing safeguard: {required}")
+if "FarmSyncScheduler.schedule(context)" not in account_source:
+    raise SystemExit("Authenticated account does not schedule periodic farm sync")
+if "FarmSyncScheduler.cancel(context)" not in account_source:
+    raise SystemExit("Account logout does not cancel periodic farm sync")
+print("Network-constrained periodic farm sync and logout cancellation checks passed.")
