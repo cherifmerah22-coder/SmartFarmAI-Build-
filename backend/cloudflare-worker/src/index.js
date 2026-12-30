@@ -57,6 +57,10 @@ export default {
       if (prompt.length > 1200) return json({ error: "وصف المهمة أطول من الحد المسموح." }, 400);
       if (!env.AI) return json({ error: "خدمة تحليل الصور السحابية غير مربوطة بالخادم." }, 503);
       try {
+        // Meta requires a one-time license acknowledgement through the model API.
+        // Send the exact acknowledgement as the model's prompt field before inference.
+        await env.AI.run(VISION_MODEL, { prompt: "agree" });
+
         // Workers AI's Llama Vision API accepts the image as a top-level
         // data URI alongside text-only chat messages (not OpenAI image_url parts).
         const result = await env.AI.run(VISION_MODEL, {
