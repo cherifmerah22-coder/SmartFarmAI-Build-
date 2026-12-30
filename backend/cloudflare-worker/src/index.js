@@ -25,6 +25,43 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "SmartFarmAI Cloud AI", provider: "Cloudflare Workers AI", configured: Boolean(env.AI) });
     }
+
+    // One-time, administrator-only Meta license acknowledgement via Cloudflare's REST API.
+    if (url.pathname === "/admin/accept-llama-license") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      if (!env.AGREEMENT_ADMIN_SECRET || !env.CLOUDFLARE_ACCOUNT_ID || !env.CLOUDFLARE_AI_RUN_TOKEN) {
+        return json({ error: "يلزم إعداد أسرار الموافقة الإدارية في إعدادات Worker." }, 503);
+      }
+      const auth = request.headers.get("Authorization") || "";
+      const supplied = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!constantTimeEqual(supplied, env.AGREEMENT_ADMIN_SECRET)) {
+        return json({ error: "غير مصرح." }, 401);
+      }
+      try {
+        const cfResponse = await fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.2-11b-vision-instruct`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${env.CLOUDFLARE_AI_RUN_TOKEN}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ prompt: "agree" })
+          }
+        );
+        const responseText = await cfResponse.text();
+        let responseData;
+        try { responseData = JSON.parse(responseText); }
+        catch { responseData = { raw: responseText.slice(0, 1200) }; }
+        return json({
+          ok: cfResponse.ok && responseData?.success !== false,
+          cloudflare_status: cfResponse.status,
+          result: responseData
+        }, cfResponse.ok ? 200 : 502);
+      } catch {
+        return json({ error: "تعذر الاتصال بواجهة Cloudflare API." }, 502);
+      }
+    }
     if (request.method !== "POST" || !["/v1/chat", "/v1/vision"].includes(url.pathname)) return json({ error: "Not found" }, 404);
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
