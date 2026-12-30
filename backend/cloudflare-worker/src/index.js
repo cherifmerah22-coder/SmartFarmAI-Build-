@@ -57,7 +57,7 @@ export default {
           ok: cfResponse.ok && responseData?.success !== false,
           cloudflare_status: cfResponse.status,
           result: responseData
-        }, cfResponse.ok ? 200 : 502);
+        }, cfResponse.ok && responseData?.success !== false ? 200 : 502);
       } catch {
         return json({ error: "تعذر الاتصال بواجهة Cloudflare API." }, 502);
       }
